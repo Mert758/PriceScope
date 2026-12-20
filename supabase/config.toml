@@ -16,3 +16,6 @@ verify_jwt = true
 
 [functions.admin-login]
 verify_jwt = false   # checks the admin user name and password itself
+
+[functions.stripe-setup]
+verify_jwt = false   # protected by the scheduler secret

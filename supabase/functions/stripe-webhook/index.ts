@@ -24,13 +24,22 @@ async function syncSub(sub: Stripe.Subscription) {
   await admin.from("accounts").update(patch).eq("id", id);
 }
 
+// the signing secret: STRIPE_WEBHOOK_SECRET if set, otherwise the one stripe-setup stored in the database
+let dbSecret: string | null = null;
+async function signingSecret(): Promise<string> {
+  if (SECRET) return SECRET;
+  if (dbSecret == null) { const { data } = await admin.rpc("stripe_secret_get"); dbSecret = typeof data === "string" ? data : ""; }
+  return dbSecret;
+}
+
 Deno.serve(async (req) => {
-  if (!stripe || !SECRET) return new Response("stripe not configured", { status: 400 });
+  const secret = await signingSecret();
+  if (!stripe || !secret) return new Response("stripe not configured", { status: 400 });
   const sig = req.headers.get("stripe-signature") || "";
   const raw = await req.text();
   let event: Stripe.Event;
   try {
-    event = await stripe.webhooks.constructEventAsync(raw, sig, SECRET, undefined, cryptoProvider);
+    event = await stripe.webhooks.constructEventAsync(raw, sig, secret, undefined, cryptoProvider);
   } catch (e) {
     return new Response("bad signature: " + (e as Error).message, { status: 400 });
   }
