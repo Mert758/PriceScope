@@ -286,13 +286,18 @@ window.PS = window.PS || {};
     async saveContact(c){ const { error } = await sb.from('settings').upsert({ key: 'contact', value: c, updated_at: new Date().toISOString() }); if (error) throw error; },
 
     async signup(f){
-      const { data, error } = await sb.auth.signUp({ email: f.email.trim(), password: f.password, options: {
-        data: { company: (f.company || '').trim() || f.name.trim(), name: f.name.trim(), site: (f.site || '').trim(), sector: f.sector, plan: f.plan, cycle: f.cycle, ...(f.startup ? { startup: f.startup } : {}) },
-        emailRedirectTo: location.origin + location.pathname + '#login' } });
-      if (error) throw fail(/registered|exists/i.test(error.message) ? 'exists' : /password/i.test(error.message) ? 'pass' : 'server', error.message);
-      if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) throw fail('exists');
+      // the account is created on our server at once (no confirmation e-mail, so e-mail sending limits can't block a purchase)
+      const email = String(f.email || '').trim().toLowerCase();
+      const r = await fetch(cfg.supabaseUrl + '/functions/v1/signup', { method: 'POST',
+        headers: { 'content-type': 'application/json', apikey: cfg.supabaseAnonKey, authorization: 'Bearer ' + cfg.supabaseAnonKey },
+        body: JSON.stringify({ email, password: f.password, name: (f.name || '').trim(), company: (f.company || '').trim() || (f.name || '').trim(),
+          site: (f.site || '').trim(), sector: f.sector, plan: f.plan, cycle: f.cycle, ...(f.startup ? { startup: f.startup } : {}) }) }).catch(() => null);
+      if (!r) throw fail('network');
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw fail(j.error || 'server', j.detail || j.error);
       PS.ls.set('pendingPlan', { plan: f.plan, cycle: f.cycle });
-      if (!data.session) return { confirm: true };
+      const { data, error } = await sb.auth.signInWithPassword({ email, password: f.password });
+      if (error || !data.session) throw fail('login', error?.message);
       sess = data.session;
       return { account: await live.me() };
     },

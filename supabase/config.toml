@@ -22,3 +22,6 @@ verify_jwt = false   # protected by the scheduler secret
 
 [functions.paddle-webhook]
 verify_jwt = false   # Paddle signs its requests instead
+
+[functions.signup]
+verify_jwt = false   # public sign-up; limited per internet address

@@ -380,7 +380,7 @@
 
   /* ---------------- CHECKOUT (buy = sign up + start the free trial) ---------------- */
   const errText = code => t({ exists: 'err.exists', login: 'err.login', suspended: 'err.suspended', pass: 'err.pass', confirm: 'err.confirm',
-    payments_not_configured: 'err.payNotReady', already_subscribed: 'err.already', capacity_full: 'err.capacity', too_many: 'err.tooMany', startup_invalid: 'co.stErrDate', transfer_off: 'err.transferOff', notadmin: 'err.notAdmin', paddle_load: 'pd.load', paddle: 'pd.load' }[code] || 'err.save');
+    payments_not_configured: 'err.payNotReady', already_subscribed: 'err.already', capacity_full: 'err.capacity', too_many: 'err.tooMany', startup_invalid: 'co.stErrDate', transfer_off: 'err.transferOff', notadmin: 'err.notAdmin', paddle_load: 'pd.load', paddle: 'pd.load', email: 'err.email', fill: 'err.fill', network: 'err.network' }[code] || 'err.try');
 
   const COUNTRIES = ['TR','AZ','DE','NL','GB','US','FR','ES','IT','AT','BE','CH','SE','RU','AE','SA','QA','KZ','UZ','CA','AU','OTHER'];
   const cName = c => c === 'OTHER' ? t('pay.other') : (() => { try{ return new Intl.DisplayNames([PS.locale()], { type: 'region' }).of(c); }catch{ return c; } })();
