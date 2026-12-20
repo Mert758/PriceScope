@@ -1,5 +1,5 @@
 /* PriceScope service worker: offline shell + phone price alarms (Web Push) */
-const CACHE = 'pricescope-v7';
+const CACHE = 'pricescope-v8';
 const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'i18n.js', 'i18n-v3.js', 'i18n-es.js', 'i18n-it.js', 'i18n-ru.js', 'i18n-ar.js', 'i18n-extra.js', 'i18n-v4.js', 'i18n-v5.js', 'i18n-v6.js',
   'core.js', 'api.js', 'site.js', 'app.js', 'admin.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
@@ -13,7 +13,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(r => {
+  // no-cache: always ask the server (a quick 304 if nothing changed), so a new release shows up at once
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {
     if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
     return r;
   }).catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));

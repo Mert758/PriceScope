@@ -130,6 +130,17 @@
         <div class="err" id="pmErr" role="alert"></div>
         <p class="tiny mut" style="margin:8px 0 0">${t('adm.pm.public')}</p>
       </form>
+      ${(() => { const pd = D.payment.paddle || {}, on = PS.paddleActive(D.payment);
+        return `<form class="card" id="pdForm"><h3>💳 Paddle</h3><p class="small mut">${t('pd.p')}</p>
+        <p class="small"><span class="tag ${on ? '' : 'r'}">${on ? t('pd.on', {e: pd.env === 'production' ? t('pd.prod') : t('pd.sandbox'), n: Object.keys(pd.prices || {}).length}) : t('pd.off')}</span></p>
+        <ol class="steps-ol small"><li>${t('pd.s1')}</li><li>${t('pd.s2')}</li><li>${t('pd.s3')}</li><li>${t('pd.s4')}</li></ol>
+        <label for="pd_env">${t('pd.env')}</label><select id="pd_env" name="env"><option value="sandbox" ${pd.env !== 'production' ? 'selected' : ''}>${t('pd.sandbox')}</option><option value="production" ${pd.env === 'production' ? 'selected' : ''}>${t('pd.prod')}</option></select>
+        <label for="pd_token">${t('pd.token')}</label><input id="pd_token" name="token" value="${esc(pd.token || '')}" placeholder="test_… / live_…" autocomplete="off" spellcheck="false">
+        <label for="pd_key">${t('pd.key')}</label><input id="pd_key" name="apiKey" type="password" placeholder="${D.pdSaved ? t('pd.keySaved') : 'pdl_…'}" autocomplete="off" spellcheck="false">
+        <label class="row" style="font-weight:600;gap:8px;margin-top:10px"><input type="checkbox" name="enabled" ${pd.enabled !== false ? 'checked' : ''} style="width:20px;min-height:20px"> ${t('pd.enable')}</label>
+        <div class="row" style="margin-top:12px;gap:8px"><button class="btn p" type="submit">${t('pd.save')}</button>${on ? `<button class="btn" type="button" id="pdOff">${t('pd.turnOff')}</button>` : ''}</div>
+        <div class="err" id="pdErr" role="alert"></div>
+        <p class="tiny mut" style="margin:8px 0 0">${t('pd.note')}</p></form>`; })()}
       <div class="card"><h3>${t('adm.po.howH')}</h3>
         <p class="small"><span class="tag ${PS.api.live ? '' : 'r'}">${PS.api.live ? t('adm.po.live') : t('adm.po.test')}</span></p>
         <ol class="steps-ol small"><li>${t('adm.po.h1')}</li><li>${t('adm.po.h2')}</li><li>${t('adm.po.h3')}</li><li>${t('adm.po.h4')}</li></ol>
@@ -237,7 +248,8 @@
     const payment = await PS.api.getPayment().catch(() => ({ ...PS.DEFAULT_PAYMENT }));
     const accs = all.filter(a => !a.comp); // the admin's own free account is not a customer
     const adminUser = await PS.api.adminUser().catch(() => '');
-    const D = { accs, reqs, stats, limits, payout, payment, adminUser };
+    const pdSaved = !!(await PS.api.getAdmin('paddle').catch(() => ({})))?.apiKey;
+    const D = { accs, reqs, stats, limits, payout, payment, adminUser, pdSaved };
     PS.currency = pr.currency;
     const badge = { requests: reqs.filter(r => r.status === 'open').length, overview: warnings(D).filter(w => w[0] === 'r').length };
     root().innerHTML = head() + `<div class="shell"><nav class="side" aria-label="admin">${TABS.map(([k, ic]) => `<button data-at="${k}" class="${atab === k ? 'on' : ''}">${PS.icon[ic]}<span>${t('adm.' + k)}</span>${badge[k] ? `<span class="cnt">${badge[k]}</span>` : ''}</button>`).join('')}</nav>
@@ -271,7 +283,18 @@
       if (v.iban){ v.iban = v.iban.replace(/\s+/g, '').toUpperCase().replace(/(.{4})/g, '$1 ').trim(); if (!ibanOk(v.iban)) return err.textContent = t('adm.po.ibanErr'); }
       if (!v.card && !v.transfer) return err.textContent = t('adm.pm.errNone');
       if (v.transfer && (!v.iban || !v.holder)) return err.textContent = t('adm.pm.errIban');
-      try{ await PS.api.savePayment(v); PS.toast(t('saved')); draw(); }catch{ err.textContent = t('err.save'); } });
+      try{ await PS.api.savePayment({ ...D.payment, ...v }); PS.toast(t('saved')); draw(); }catch{ err.textContent = t('err.save'); } });
+    el.querySelector('#pdForm')?.addEventListener('submit', async e => { e.preventDefault();
+      const f2 = e.target, err = el.querySelector('#pdErr'); err.textContent = '';
+      if (!PS.api.live || !PS.api.paddleSetup) return err.textContent = t('pd.liveOnly');
+      const o = { env: f2.env.value, token: f2.token.value.trim(), apiKey: f2.apiKey.value.trim(), enabled: f2.enabled.checked };
+      if (!/^(live|test)_\w{10,}$/.test(o.token)) return err.textContent = t('pd.e.token');
+      if ((o.env === 'production') !== o.token.startsWith('live_')) return err.textContent = t('pd.e.env');
+      if (!o.apiKey && !D.pdSaved) return err.textContent = t('pd.e.key');
+      const b = f2.querySelector('button[type=submit]'); b.disabled = true; b.textContent = t('pd.working');
+      try{ const r = await PS.api.paddleSetup(o); PS.toast(t('pd.done', {n: r.prices, d: r.discounts})); draw(); }
+      catch(x){ err.textContent = t({ paddle_token: 'pd.e.token', paddle_env_mismatch: 'pd.e.env', paddle_api_missing: 'pd.e.key' }[x.code] || 'pd.e.setup') + (x.detail ? ' (' + x.detail + ')' : ''); b.disabled = false; b.textContent = t('pd.save'); } });
+    el.querySelector('#pdOff')?.addEventListener('click', async () => { if (!(await PS.confirm('Paddle', t('pd.offQ')))) return; try{ await PS.api.paddleOff(); PS.toast(t('saved')); draw(); }catch{ PS.toast(t('err.save')); } });
     el.querySelector('#admApp')?.addEventListener('click', async e => { e.currentTarget.disabled = true;
       try{ await PS.api.adminFreeAccount(); PS.go('app'); }catch(x){ console.error(x); PS.toast(t('err.save')); e.currentTarget && (e.currentTarget.disabled = false); } });
     el.querySelector('#admOut')?.addEventListener('click', async () => { await PS.api.adminLogout(); PS.render(); });

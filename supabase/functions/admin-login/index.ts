@@ -5,7 +5,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { json, preflight } from "../_shared/http.ts";
 import { admin } from "../_shared/db.ts";
 
-const DEFAULT_USER = "PriceScope.Admin102030";
+const DEFAULT_USER = "Admin.123.!!";
 const pause = () => new Promise((r) => setTimeout(r, 900)); // slows down guessing
 
 Deno.serve(async (req) => {

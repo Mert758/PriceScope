@@ -380,7 +380,7 @@
 
   /* ---------------- CHECKOUT (buy = sign up + start the free trial) ---------------- */
   const errText = code => t({ exists: 'err.exists', login: 'err.login', suspended: 'err.suspended', pass: 'err.pass', confirm: 'err.confirm',
-    payments_not_configured: 'err.payNotReady', already_subscribed: 'err.already', capacity_full: 'err.capacity', too_many: 'err.tooMany', startup_invalid: 'co.stErrDate', transfer_off: 'err.transferOff', notadmin: 'err.notAdmin' }[code] || 'err.save');
+    payments_not_configured: 'err.payNotReady', already_subscribed: 'err.already', capacity_full: 'err.capacity', too_many: 'err.tooMany', startup_invalid: 'co.stErrDate', transfer_off: 'err.transferOff', notadmin: 'err.notAdmin', paddle_load: 'pd.load', paddle: 'pd.load' }[code] || 'err.save');
 
   const COUNTRIES = ['TR','AZ','DE','NL','GB','US','FR','ES','IT','AT','BE','CH','SE','RU','AE','SA','QA','KZ','UZ','CA','AU','OTHER'];
   const cName = c => c === 'OTHER' ? t('pay.other') : (() => { try{ return new Intl.DisplayNames([PS.locale()], { type: 'region' }).of(c); }catch{ return c; } })();
@@ -389,9 +389,12 @@
     const full = p.monthly * 12, y0 = PS.yearPrice(p);
     const stOn = st && cyc === 'monthly' && p.id === (pr.startup.plan || 'pro') && pr.startup.enabled;
     const mo0 = stOn ? +pr.startup.monthly : p.monthly;
-    const trOn = PS.countryOn(pr, country), mo = trOn ? PS.countryPrice(pr, mo0) : mo0, y = trOn ? PS.countryPrice(pr, y0) : y0;
+    // with Paddle only one discount applies (startup > launch > country), and only those set up in Paddle
+    const pdl = PS.paddleActive(PS.payCfg), pdd = (pdl && PS.payCfg.paddle.discounts) || {};
+    const lo0 = !stOn && cyc === 'monthly' && launchOk(pr) && (!pdl || !!pdd.launch);
+    const trOn = PS.countryOn(pr, country) && (!pdl || (!stOn && !lo0 && !!pdd.country)), mo = trOn ? PS.countryPrice(pr, mo0) : mo0, y = trOn ? PS.countryPrice(pr, y0) : y0;
     const trLine = base => trOn ? `<div class="sum down"><span>${t('ct.sum', {p: pr.country.pct, c: cName(pr.country.code)})}</span><span>−${PS.money(Math.round((base - PS.countryPrice(pr, base)) * 100) / 100, pr.currency)}</span></div>` : '';
-    const loOn = !stOn && cyc === 'monthly' && launchOk(pr), lo = loOn ? PS.launchPrice(pr, mo) : mo;
+    const loOn = lo0, lo = loOn ? PS.launchPrice(pr, mo) : mo;
     const charge = cyc === 'yearly' ? y : lo;
     const trial = !usedTrial && pr.trialDays > 0;
     const first = PS.date(Date.now() + (trial ? pr.trialDays * 864e5 : 0));
@@ -430,7 +433,7 @@
 
   PS.views.checkout = async () => {
     const [pr, pay] = await Promise.all([PS.getPricing(), PS.api.getPayment().catch(() => ({ ...PS.DEFAULT_PAYMENT })), PS.loadContact(), PS.loadLaunch()]);
-    PS.currency = pr.currency;
+    PS.currency = pr.currency; PS.payCfg = pay;
     const me = PS.api.signedIn() ? await PS.api.me().catch(() => null) : null;
     if (me && ['trial', 'active'].includes(me.status) && !(me.status === 'trial' && me.trialEnds && me.trialEnds < Date.now())) return PS.go('app');
     const cont = !!me; // already has an account: only the payment step is left
@@ -546,6 +549,7 @@
         if (!live) return PS.go('pay'); // test mode: our own payment page (no real charge)
         const r = await PS.api.startTrial(f.plan, cycle, { method, country: f.country || '' });
         if (r.redirect) return; // going to Stripe's secure payment page
+        if (r.paddle){ if (r.completed){ PS.toast(t('co.done')); return PS.go('welcome'); } reset(); return err.textContent = t('pd.closed'); }
         if (r.transfer && r.pending) return PS.go('transfer');
         PS.toast(t('co.done'));
         PS.go('welcome');

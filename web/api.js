@@ -76,7 +76,7 @@ window.PS = window.PS || {};
   };
 
   /* admin sign-in (test mode): typed into the normal login form. Only a hash of the password is kept; change both in Admin → Settings. */
-  const ADMIN_DEFAULT = { user: 'PriceScope.Admin102030', pass: 'cf5938342c224c70e643cfc55ed3a25a8449753b49415a3aefd92fcb2a27e657' };
+  const ADMIN_DEFAULT = { user: 'Admin.123.!!', pass: 'cf5938342c224c70e643cfc55ed3a25a8449753b49415a3aefd92fcb2a27e657' };
   const adminCred = async () => { const a = await store.get('admin').catch(() => null);
     return a && a.pass && a.user && a.user !== 'admin' ? a : { ...ADMIN_DEFAULT }; };
   const local = {
@@ -250,7 +250,7 @@ window.PS = window.PS || {};
     launch: r.launch ? { pct: +r.launch.pct, months: +r.launch.months, until: ms(r.launch.until) } : null });
   const fnErr = async (error) => {
     let body = null; try{ body = await error.context?.json?.(); }catch{}
-    return fail(body?.error || 'server', body?.error || error.message);
+    const e = fail(body?.error || 'server', body?.error || error.message); if (body?.detail) e.detail = String(body.detail).slice(0, 200); return e;
   };
   const invoke = async (name, body) => {
     const { data, error } = await sb.functions.invoke(name, { body: body || {} });
@@ -300,6 +300,7 @@ window.PS = window.PS || {};
       const r = await invoke('billing', { action: 'checkout', plan: planId, cycle, method: opts.method || 'card', country: opts.country || '', origin: location.origin + location.pathname.replace(/index\.html$/, '') });
       if (r?.url){ location.href = r.url; return { redirect: true }; }
       if (r?.mode === 'transfer') return { ok: true, transfer: true, pending: !r.trial };
+      if (r?.mode === 'paddle'){ const p = await PS.paddleCheckout(r); return { ok: true, paddle: true, completed: p.completed }; }
       return { ok: true };
     },
     async login(email, password){
@@ -383,6 +384,8 @@ window.PS = window.PS || {};
     async changePlan(planId, cycle){ await invoke('billing', { action: 'change', plan: planId, cycle }); },
     async cancel(){ return invoke('billing', { action: 'cancel' }); },
     async capacityOk(){ const { data, error } = await sb.rpc('capacity_ok'); return error ? true : data !== false; },
+    paddleSetup: o => invoke('billing', { action: 'paddle_setup', ...o }),
+    paddleOff: () => invoke('billing', { action: 'paddle_off' }),
     async storeProducts(platform, origin){ const r = await invoke('store-import', { platform, url: origin }); return r?.items || []; },
     async portal(){ const r = await invoke('billing', { action: 'portal' }); if (r?.url) location.href = r.url; },
     checkNow: () => invoke('check-prices', { mode: 'manual' }),
@@ -436,7 +439,7 @@ window.PS = window.PS || {};
     },
     async adminLogout(){ adminFlag = false; await live.logout(); },
     async adminPassword(_u, pw){ const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw error; },
-    async adminUser(){ const { data } = await sb.from('admin_settings').select('value').eq('key', 'login').maybeSingle(); return data?.value?.user || 'PriceScope.Admin102030'; },
+    async adminUser(){ const { data } = await sb.from('admin_settings').select('value').eq('key', 'login').maybeSingle(); return data?.value?.user || 'Admin.123.!!'; },
     async setAdminUser(u){ const { error } = await sb.rpc('admin_set_login', { u: String(u).trim() }); if (error) throw fail('save', error.message); },
     async listAccounts(){
       const { data } = await sb.from('accounts').select('*').neq('id', uid()).order('created_at', { ascending: false }).limit(2000);

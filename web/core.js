@@ -62,6 +62,29 @@ window.PS = window.PS || {};
   PS.guessCountry = () => {
     try{ if (/Istanbul/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)) return 'TR'; }catch{}
     const m = /-([A-Z]{2})\b/i.exec(navigator.language || ''); return m ? m[1].toUpperCase() : (PS.lang === 'tr' ? 'TR' : ''); };
+  /* Paddle checkout window (merchant of record). The card is entered on Paddle's page; nothing of it reaches PriceScope. */
+  let paddleCb = null, paddleReady = null;
+  PS.paddleCheckout = r => new Promise((resolve, reject) => {
+    const open = () => {
+      let done = false;
+      paddleCb = ev => {
+        if (ev?.name === 'checkout.completed'){ done = true; setTimeout(() => { try{ window.Paddle.Checkout.close(); }catch{} resolve({ completed: true }); }, 1200); }
+        else if (ev?.name === 'checkout.closed' && !done) resolve({ completed: false });
+      };
+      try{
+        window.Paddle.Checkout.open({ items: [{ priceId: r.priceId, quantity: 1 }], customer: { email: r.email }, customData: r.customData,
+          ...(r.discountId ? { discountId: r.discountId } : {}), settings: { displayMode: 'overlay', locale: PS.lang, allowLogout: false, theme: document.documentElement.dataset.psTheme === 'dark' ? 'dark' : 'light' } });
+      }catch(e){ reject(Object.assign(e, { code: 'paddle_load' })); }
+    };
+    paddleReady = paddleReady || new Promise((ok, bad) => {
+      const s = document.createElement('script'); s.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
+      s.onload = () => { try{ if (r.env !== 'production') window.Paddle.Environment.set('sandbox'); window.Paddle.Initialize({ token: r.token, eventCallback: ev => paddleCb && paddleCb(ev) }); ok(); }catch(e){ bad(e); } };
+      s.onerror = () => { paddleReady = null; bad(new Error('paddle load')); };
+      document.head.append(s);
+    });
+    paddleReady.then(open, e => reject(Object.assign(e || new Error('paddle'), { code: 'paddle_load' })));
+  });
+  PS.paddleActive = pay => !!(pay && pay.paddle && pay.paddle.enabled && pay.paddle.token && pay.paddle.prices);
   PS.launchOn = pr => !!(pr.launch && pr.launch.enabled !== false && +pr.launch.pct > 0 && +pr.launch.months > 0);
   PS.launchPrice = (pr, amount) => Math.round(amount * (100 - (+pr.launch.pct || 0))) / 100;
   PS.chargeFor = (a, ts = Date.now()) => a.launch && a.cycle === 'monthly' && ts < a.launch.until

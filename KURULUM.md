@@ -195,7 +195,7 @@ Yeni dosyalar: `20261219030000_launch_offer.sql` ve `20261219040000_owner_admin.
 - **Mağazalarım sekmesi:** Müşteri Shopify / WooCommerce mağaza adresini ekler, "Ürünleri içe aktar" ile ürün adı, SKU ve fiyatı gelir (şifre / API anahtarı istenmez, yalnızca herkese açık ürün listesi okunur). Diğer platformlar kaydedilir, ürünler elle eklenir. Canlıda içe aktarma `store-import` fonksiyonu üzerinden yapılır:
   `supabase functions deploy store-import`
 - **Şirket tavsiyeleri** artık plan özelliği (`startup`): Basic hariç tüm planlarda açık. Admin → Fiyatlar'da her plan için özellikler ve fiyat kartında görünen **ek özellik satırları** düzenlenebilir.
-- **Admin girişi:** Normal Giriş ekranında e-posta yerine admin kullanıcı adı yazılır. Test modunda başlangıç bilgileri `PriceScope.Admin102030` / `Adminazor102030`; ilk girişte Admin → Ayarlar'dan hem kullanıcı adını hem şifreyi değiştirin (şifrenin yalnızca özeti saklanır). Canlıda kullanıcı adı `admin_settings` tablosunda tutulur (`20261219050000_admin_username.sql`), şifre ise admin hesabınızın kendi Supabase şifresidir.
+- **Admin girişi:** Normal Giriş ekranında e-posta yerine admin kullanıcı adı yazılır. Test modunda başlangıç bilgileri `Admin.123.!!` / `Adminazor102030`; ilk girişte Admin → Ayarlar'dan hem kullanıcı adını hem şifreyi değiştirin (şifrenin yalnızca özeti saklanır). Canlıda kullanıcı adı `admin_settings` tablosunda tutulur (`20261219050000_admin_username.sql`), şifre ise admin hesabınızın kendi Supabase şifresidir.
 - Admin panelinin üstündeki **"Pro uygulamayı aç"** tuşu programı ücretsiz Pro hesabınızla açar.
 
 ## 15. v7: Yapay zekâ kotası, admin hatırlama, şifre gözü
@@ -228,7 +228,7 @@ Canlıya almak için: `supabase db push` ve `supabase functions deploy billing c
 - **Supabase projesi:** `pricescope` (Frankfurt, eu-central-1), adres `https://ywqpeawizntolifjddud.supabase.co`. Tüm tablolar, güvenlik kuralları ve fonksiyonlar (`billing`, `check-prices`, `store-import`, `push-test`, `stripe-webhook`, `admin-login`) kuruldu.
 - **Otomatik fiyat kontrolü:** her 15 dakikada bir çalışır (pg_cron). Anahtarı veritabanının dışarıya kapalı bölümünde rastgele üretildi; ayrıca bir şey girmeniz gerekmez.
 - **Site:** `web/config.js` bu projeye bağlı. Claude önizlemesinde site test modunda kalır, gerçek veriye dokunmaz.
-- **Sahip / admin hesabı:** Canlı sitede kendi e-postanızla **satın al / kayıt ol** yapın, gelen e-postadaki bağlantıyla doğrulayın. Doğrulanınca hesabınız otomatik olarak admin + sınırsız ücretsiz Pro olur. Admin paneline Giriş ekranında kullanıcı adı `PriceScope.Admin102030` ve **kendi hesap şifrenizle** girersiniz; ilk girişte Ayarlar'dan kullanıcı adını değiştirin.
+- **Sahip / admin hesabı:** Canlı sitede kendi e-postanızla **satın al / kayıt ol** yapın, gelen e-postadaki bağlantıyla doğrulayın. Doğrulanınca hesabınız otomatik olarak admin + sınırsız ücretsiz Pro olur. Admin paneline Giriş ekranında kullanıcı adı `Admin.123.!!` ve **kendi hesap şifrenizle** girersiniz; ilk girişte Ayarlar'dan kullanıcı adını değiştirin.
 - **Henüz sizin eklemeniz gerekenler (isteğe bağlı):**
   - Gerçek ödeme için Stripe: Supabase → Edge Functions → Secrets → `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`; Stripe'ta webhook adresi `https://ywqpeawizntolifjddud.supabase.co/functions/v1/stripe-webhook`. Bunlar olmadan müşteriler sadece 7 günlük ücretsiz denemeyi başlatabilir.
   - Telefon alarmları için VAPID anahtarları (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` secret + `config.js` içine public anahtar).

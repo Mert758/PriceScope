@@ -965,7 +965,10 @@ Prices in demo mode are simulated; in live mode they come from official APIs/fee
       ws.rules = { anyChange: true, dropPct: 3, push: true, daily: true, ...(ws.rules || {}) };
       PS.currency = ws.currency || 'TL'; // product prices are in the store's own currency
       draw(); renderAgent();
-      if (!ws.tutorialDone) setTimeout(() => tutorial(0), 350);
+      // the tour opens once per account: it counts as seen as soon as it is shown (also if the page is closed half-way)
+      const tutKey = 'tutSeen:' + acc.id;
+      if (!ws.tutorialDone && !PS.ls.get(tutKey)){ PS.ls.set(tutKey, true); ws.tutorialDone = true; save(); setTimeout(() => tutorial(0), 350); }
+      else if (!ws.tutorialDone){ ws.tutorialDone = true; save(); }
       PS.api.onChange(acc, async () => { // a new alert arrived from the server
         if (PS.route() !== 'app' || document.querySelector('.modal')) return;
         ws = await PS.api.loadWs(acc); PS.currency = ws.currency || 'TL';

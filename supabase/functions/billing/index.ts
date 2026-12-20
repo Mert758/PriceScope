@@ -4,6 +4,7 @@
 import { json, preflight } from "../_shared/http.ts";
 import { accountPrice, admin, getAccount, getPricing, planOf, userFrom } from "../_shared/db.ts";
 import { launchCoupon, priceObject, stripe, stripeCurrency } from "../_shared/stripe.ts";
+import { paddleApi, paddleDiscount, paddleOn, paddleSecret, paddleSetup, paymentSettings, type PaddlePublic } from "../_shared/paddle.ts";
 
 const DAY = 864e5;
 
@@ -14,6 +15,38 @@ Deno.serve(async (req) => {
     const user = await userFrom(req);
     if (!user) return json({ error: "unauthorized" }, 401);
     const body0 = await req.clone().json().catch(() => ({}));
+
+    // admin: connect Paddle (keys from the admin panel) and create products, prices, discounts and the webhook there
+    if (body0.action === "paddle_setup") {
+      const { data: isAdm } = await admin.from("admins").select("user_id").eq("user_id", user.id).maybeSingle();
+      if (!isAdm) return json({ error: "not_admin" }, 403);
+      const env: "production" | "sandbox" = body0.env === "production" ? "production" : "sandbox";
+      const token = String(body0.token || "").trim();
+      if (!/^(live|test)_[A-Za-z0-9]{10,}$/.test(token)) return json({ error: "paddle_token" }, 400);
+      if ((env === "production") !== token.startsWith("live_")) return json({ error: "paddle_env_mismatch" }, 400);
+      const old = await paddleSecret();
+      const apiKey = String(body0.apiKey || "").trim() || old.apiKey || "";
+      if (!apiKey) return json({ error: "paddle_api_missing" }, 400);
+      const envChanged = old.env && old.env !== env;
+      const sec = { ...(envChanged ? {} : old), apiKey, env };
+      const pay = await paymentSettings();
+      const pub: PaddlePublic = envChanged ? {} : (pay.paddle || {});
+      try {
+        const r = await paddleSetup(await getPricing(), sec, { ...pub, token }, Deno.env.get("SUPABASE_URL") + "/functions/v1/paddle-webhook");
+        await admin.from("admin_settings").upsert({ key: "paddle", value: r.sec, updated_at: new Date().toISOString() });
+        await admin.from("settings").upsert({ key: "payment", value: { ...pay, card: true, paddle: { ...r.pub, enabled: body0.enabled !== false, token, env } }, updated_at: new Date().toISOString() });
+        return json({ ok: true, prices: Object.keys(r.pub.prices || {}).length, discounts: Object.keys(r.pub.discounts || {}).filter((k) => !k.endsWith("Key")).length, env });
+      } catch (e) {
+        return json({ error: "paddle_setup", detail: String((e as Error).message || e).slice(0, 300) }, 400);
+      }
+    }
+    if (body0.action === "paddle_off") {
+      const { data: isAdm } = await admin.from("admins").select("user_id").eq("user_id", user.id).maybeSingle();
+      if (!isAdm) return json({ error: "not_admin" }, 403);
+      const pay = await paymentSettings();
+      await admin.from("settings").upsert({ key: "payment", value: { ...pay, paddle: { ...(pay.paddle || {}), enabled: false } }, updated_at: new Date().toISOString() });
+      return json({ ok: true });
+    }
 
     // admin: approve or reject a startup-discount application (moves a running Stripe subscription to the right price)
     if (body0.action === "startup_decision") {
@@ -56,10 +89,28 @@ Deno.serve(async (req) => {
             proration_behavior: "none", metadata: { account_id: target.id, plan: plan.id, cycle: target.cycle },
           });
         }
+        const tps = (target as any).paddle_subscription as string | null;
+        if (tps) {
+          const pay = await paymentSettings(), price = pay.paddle?.prices?.[`${plan.id}_${target.cycle}`]?.id;
+          if (!price) return json({ error: "paddle_price_missing" }, 400);
+          try { await paddleApi(await paddleSecret(), "PATCH", `/subscriptions/${tps}`, { items: [{ price_id: price, quantity: 1 }], proration_billing_mode: "do_not_bill", custom_data: { account_id: target.id, plan: plan.id, cycle: target.cycle } }); }
+          catch (e) { return json({ error: "paddle", detail: String((e as Error).message || e) }, 502); }
+        }
         await admin.from("accounts").update({ plan: plan.id, amount, currency: pr.currency }).eq("id", target.id);
         return json({ ok: true, amount });
       }
       if (op === "delete" && target.id === user.id) return json({ error: "self_delete" }, 400);
+      const tp = (target as any).paddle_subscription as string | null;
+      if (tp) {
+        const sec = await paddleSecret();
+        try {
+          if (op === "suspend") await paddleApi(sec, "POST", `/subscriptions/${tp}/pause`, {});
+          else if (op === "activate") await paddleApi(sec, "POST", `/subscriptions/${tp}/resume`, { effective_from: "immediately" });
+          else if (op === "delete") await paddleApi(sec, "POST", `/subscriptions/${tp}/cancel`, { effective_from: "immediately" });
+        } catch (e) {
+          if (op !== "delete") return json({ error: "paddle", detail: String((e as Error).message || e) }, 502);
+        }
+      }
       if (stripe && target.stripe_subscription) {
         try {
           if (op === "suspend") await stripe.subscriptions.update(target.stripe_subscription, { pause_collection: { behavior: "void" } });
@@ -97,7 +148,7 @@ Deno.serve(async (req) => {
     let amount = accountPrice(pr, acc, plan, cycle);
 
     if (action === "checkout") {
-      if (["trial", "active"].includes(acc.status) && acc.stripe_subscription) return json({ error: "already_subscribed" }, 409);
+      if (["trial", "active"].includes(acc.status) && (acc.stripe_subscription || (acc as any).paddle_subscription)) return json({ error: "already_subscribed" }, 409);
       // the admin can cap the number of customers (0 = no limit)
       const { data: lim } = await admin.from("admin_settings").select("value").eq("key", "limits").maybeSingle();
       const maxCustomers = Number(lim?.value?.maxCustomers || 0);
@@ -150,6 +201,24 @@ Deno.serve(async (req) => {
         return json({ mode: "transfer", trial: !!trialDays });
       }
 
+      // Paddle (if the admin connected it): the card is entered in Paddle's own checkout window; Paddle allows one discount
+      const pay = await paymentSettings();
+      if (paddleOn(pay)) {
+        const pub = pay.paddle as PaddlePublic;
+        const stOk = !!(acc.startup && acc.startup.status !== "rejected" && plan.id === (pr.startup?.plan || "pro") && cycle === "monthly" && pr.startup?.enabled !== false);
+        const C = pr.country;
+        const ctOk = !!(C && C.enabled !== false && Number(C.pct) > 0 && acc.country && acc.country.toUpperCase() === String(C.code || "TR").toUpperCase());
+        const pick = paddleDiscount(pub, { startup: stOk, launch: !!launch, country: ctOk });
+        const base = pick.kind === "startup" ? Number(pr.startup!.monthly) : (cycle === "yearly" ? (plan.yearly ?? plan.monthly * 12) : plan.monthly);
+        const pAmount = pick.kind === "country" ? Math.round(base * (100 - Number(C!.pct))) / 100 : base;
+        if (launch && pick.kind !== "launch") { launch = null; await admin.from("accounts").update({ launch: null }).eq("id", acc.id); }
+        await admin.from("accounts").update({ amount: pAmount, pay_method: "card" }).eq("id", acc.id);
+        const price = pub.prices?.[`${plan.id}_${cycle}${trialDays ? "_trial" : ""}`] || pub.prices?.[`${plan.id}_${cycle}`];
+        if (!price) return json({ error: "payments_not_configured" }, 402);
+        return json({ mode: "paddle", env: pub.env, token: pub.token, priceId: price.id, discountId: pick.id || null, email: acc.email,
+          customData: { account_id: acc.id, plan: plan.id, cycle }, success: `${site}/#welcome` });
+      }
+
       if (!stripe) { // test mode: only the free trial can start, nothing is ever activated without a payment
         if (!trialDays) return json({ error: "payments_not_configured" }, 402);
         const ends = new Date(Date.now() + trialDays * DAY).toISOString();
@@ -180,6 +249,15 @@ Deno.serve(async (req) => {
     if (action === "change") {
       if (!["trial", "active"].includes(acc.status)) return json({ error: "subscription_required" }, 402);
       if (acc.comp) return json({ error: "comp_account" }, 400); // the owner's free Pro account has no plan to change
+      const ps = (acc as any).paddle_subscription as string | null;
+      if (ps) {
+        const pay = await paymentSettings(), price = pay.paddle?.prices?.[`${plan.id}_${cycle}`]?.id;
+        if (!price) return json({ error: "payments_not_configured" }, 402);
+        try { await paddleApi(await paddleSecret(), "PATCH", `/subscriptions/${ps}`, { items: [{ price_id: price, quantity: 1 }], proration_billing_mode: "prorated_immediately", custom_data: { account_id: acc.id, plan: plan.id, cycle } }); }
+        catch (e) { return json({ error: "paddle", detail: String((e as Error).message || e) }, 502); }
+        await admin.from("accounts").update({ plan: plan.id, cycle, amount, currency: pr.currency }).eq("id", acc.id);
+        return json({ ok: true });
+      }
       if (stripe && acc.stripe_subscription) {
         const sub = await stripe.subscriptions.retrieve(acc.stripe_subscription);
         await stripe.subscriptions.update(sub.id, {
@@ -196,6 +274,11 @@ Deno.serve(async (req) => {
     }
 
     if (action === "cancel") {
+      const ps = (acc as any).paddle_subscription as string | null;
+      if (ps) {
+        try { await paddleApi(await paddleSecret(), "POST", `/subscriptions/${ps}/cancel`, { effective_from: "next_billing_period" }); return json({ ok: true, at_period_end: true }); }
+        catch (e) { console.error("paddle cancel", e); } // falls back to cancelling here; the admin sees it in the panel
+      }
       if (stripe && acc.stripe_subscription) {
         await stripe.subscriptions.update(acc.stripe_subscription, { cancel_at_period_end: true });
         return json({ ok: true, at_period_end: true });

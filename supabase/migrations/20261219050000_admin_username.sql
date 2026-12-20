@@ -7,8 +7,8 @@ create or replace function public.admin_login_email(u text)
 returns text language plpgsql security definer set search_path = public, auth as $$
 declare want text; em text;
 begin
-  select coalesce(value->>'user', 'PriceScope.Admin102030') into want from public.admin_settings where key = 'login';
-  want := coalesce(want, 'PriceScope.Admin102030');
+  select coalesce(value->>'user', 'Admin.123.!!') into want from public.admin_settings where key = 'login';
+  want := coalesce(want, 'Admin.123.!!');
   if u is null or lower(trim(u)) <> lower(want) then return null; end if;
   select au.email into em from public.admins a join auth.users au on au.id = a.user_id order by a.created_at limit 1;
   return em;

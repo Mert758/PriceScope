@@ -19,3 +19,6 @@ verify_jwt = false   # checks the admin user name and password itself
 
 [functions.stripe-setup]
 verify_jwt = false   # protected by the scheduler secret
+
+[functions.paddle-webhook]
+verify_jwt = false   # Paddle signs its requests instead
