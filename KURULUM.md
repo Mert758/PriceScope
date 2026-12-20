@@ -222,3 +222,15 @@ Canlıya almak için: `supabase db push` ve `supabase functions deploy billing c
 - Canlı projede eski fonksiyonu ve anahtarı silin:
   `supabase functions delete ai-agent` ve `supabase secrets unset ANTHROPIC_API_KEY AI_DAILY_LIMIT`
 - Anahtar eklenmemişse asistan basit sorulara hazır cevaplar vermeye devam eder.
+
+## 18. Canlı kurulum (yapıldı)
+
+- **Supabase projesi:** `pricescope` (Frankfurt, eu-central-1), adres `https://ywqpeawizntolifjddud.supabase.co`. Tüm tablolar, güvenlik kuralları ve fonksiyonlar (`billing`, `check-prices`, `store-import`, `push-test`, `stripe-webhook`, `admin-login`) kuruldu.
+- **Otomatik fiyat kontrolü:** her 15 dakikada bir çalışır (pg_cron). Anahtarı veritabanının dışarıya kapalı bölümünde rastgele üretildi; ayrıca bir şey girmeniz gerekmez.
+- **Site:** `web/config.js` bu projeye bağlı. Claude önizlemesinde site test modunda kalır, gerçek veriye dokunmaz.
+- **Sahip / admin hesabı:** Canlı sitede kendi e-postanızla **satın al / kayıt ol** yapın, gelen e-postadaki bağlantıyla doğrulayın. Doğrulanınca hesabınız otomatik olarak admin + sınırsız ücretsiz Pro olur. Admin paneline Giriş ekranında kullanıcı adı `PriceScope.Admin102030` ve **kendi hesap şifrenizle** girersiniz; ilk girişte Ayarlar'dan kullanıcı adını değiştirin.
+- **Henüz sizin eklemeniz gerekenler (isteğe bağlı):**
+  - Gerçek ödeme için Stripe: Supabase → Edge Functions → Secrets → `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`; Stripe'ta webhook adresi `https://ywqpeawizntolifjddud.supabase.co/functions/v1/stripe-webhook`. Bunlar olmadan müşteriler sadece 7 günlük ücretsiz denemeyi başlatabilir.
+  - Telefon alarmları için VAPID anahtarları (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` secret + `config.js` içine public anahtar).
+  - E-posta: Supabase'in kendi e-posta servisi saatte birkaç e-postayla sınırlıdır. Çok kayıt bekliyorsanız Authentication → Emails → SMTP'den kendi e-posta servisinizi bağlayın.
+  - Authentication → URL Configuration → Site URL'yi yayınlanan site adresi yapın (doğrulama e-postasındaki bağlantı oraya gider).
