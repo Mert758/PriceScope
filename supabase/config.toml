@@ -1,0 +1,18 @@
+# Supabase CLI settings used by `supabase functions deploy`
+[functions.check-prices]
+verify_jwt = false   # called by pg_cron with x-cron-secret; customers are checked inside the function
+
+[functions.stripe-webhook]
+verify_jwt = false   # Stripe signs its requests instead
+
+[functions.billing]
+verify_jwt = true
+
+[functions.push-test]
+verify_jwt = true
+
+[functions.store-import]
+verify_jwt = true
+
+[functions.admin-login]
+verify_jwt = false   # checks the admin user name and password itself

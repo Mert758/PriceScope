@@ -1,0 +1,8 @@
+Object.assign(PS.I18N.es, {'home.sampleNote':'Ejemplo','co.payTest':'Para las ventas reales se conectará un proveedor de pagos (p. ej., Stripe). En esta versión de prueba el pago es simulado.','co.terms':'Al comprar aceptas las condiciones de uso.'});
+Object.assign(PS.I18N.it, {'home.sampleNote':'Esempio','co.payTest':'Per le vendite reali verrà collegato un fornitore di pagamenti (es. Stripe). In questa versione di prova il pagamento è simulato.','co.terms':'Acquistando accetti i termini di servizio.'});
+Object.assign(PS.I18N.ru, {'home.sampleNote':'Пример','co.payTest':'Для реальных продаж будет подключена платёжная система (например, Stripe). В тестовой версии оплата имитируется.','co.terms':'Совершая покупку, вы принимаете условия использования.'});
+Object.assign(PS.I18N.ar, {'home.sampleNote':'مثال','co.payTest':'سيُربط مزوّد دفع (مثل Stripe) للمبيعات الحقيقية. في هذه النسخة التجريبية الدفع محاكاة.','co.terms':'بإتمام الشراء فإنك توافق على شروط الاستخدام.'});
+(() => { const m = {tr:'+{n} alarm daha: Uyarılar sekmesine bakın',en:'+{n} more alarms: see the Alerts tab',de:'+{n} weitere Alarme: siehe Hinweise',fr:'+{n} autres alertes : voir l’onglet Alertes',es:'+{n} alarmas más: mira la pestaña Alertas',it:'+{n} altri allarmi: vedi la scheda Avvisi',ru:'Ещё будильников: {n} — см. вкладку «Оповещения»',ar:'+{n} منبّهات أخرى: راجع تبويب التنبيهات'};
+  for (const l in m) PS.I18N[l]['ring.more'] = m[l]; })();
+(() => { const m = {tr:'Rakip {x}',en:'Competitor {x}',de:'Wettbewerber {x}',fr:'Concurrent {x}',es:'Competidor {x}',it:'Concorrente {x}',ru:'Конкурент {x}',ar:'المنافس {x}'};
+  for (const l in m) PS.I18N[l]['home.rival'] = m[l]; })();

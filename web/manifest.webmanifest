@@ -1,0 +1,16 @@
+{
+  "name": "PriceScope",
+  "short_name": "PriceScope",
+  "description": "Competitor price tracking with phone price alarms and smart pricing.",
+  "start_url": "./#app",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6efe4",
+  "theme_color": "#1f4d36",
+  "lang": "tr",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
