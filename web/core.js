@@ -113,6 +113,8 @@ window.PS = window.PS || {};
     return out.filter(x => x.name && isFinite(x.price) && x.price > 0).map(x => ({ ...x, price: Math.round(x.price * 100) / 100, url: /^https?:\/\//i.test(x.url) ? x.url : '' }));
   };
   PS.storePath = platform => platform === 'shopify' ? '/products.json?limit=250' : '/wp-json/wc/store/v1/products?per_page=100';
+  /* store types asked at checkout and in the startup advisor */
+  PS.SECTORS = Array.from({ length: 26 }, (_, i) => 's' + (i + 1));
   PS.has = (plan, f) => !!(plan && plan.features && plan.features[f]);
 
   /* ---------- helpers ---------- */

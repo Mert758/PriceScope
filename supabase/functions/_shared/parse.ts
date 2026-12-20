@@ -127,3 +127,49 @@ export function fromMicrodata(html: string): Found | null {
 export function extractPrice(html: string): Found | null {
   return fromJsonLd(html) ?? fromMeta(html) ?? fromMicrodata(html);
 }
+
+/** Rating, number of reviews and units sold, when the page publishes them.
+ *  Rating / reviews: schema.org AggregateRating (JSON-LD or microdata), the field stores publish for Google.
+ *  Units sold: no standard field exists, so the visible "1.234 satıldı / 5K+ sold / 500+ adet satıldı" text is read when present. */
+export type Social = { rating?: number; reviews?: number; sold?: number };
+const num = (v: unknown): number | undefined => {
+  const n = normalizeNumber(typeof v === "number" ? v : String(v ?? ""), true) ?? normalizeNumber(String(v ?? ""));
+  return n == null ? undefined : n;
+};
+/** whole counts: "1.240" / "1,240" / "1 240" are all 1240 */
+const count = (v: unknown): number | undefined => { const d = String(v ?? "").replace(/[^\d]/g, ""); return d ? Number(d) : undefined; };
+const kNum = (raw: string): number | undefined => {
+  const m = raw.trim().match(/^([\d.,]+)\s*(b|bin|k|m|mn|milyon)?\+?$/i);
+  if (!m) return undefined;
+  let v = normalizeNumber(m[1]); if (v == null) return undefined;
+  const u = (m[2] || "").toLowerCase();
+  if (u === "k" || u === "b" || u === "bin") v *= 1000; else if (u === "m" || u === "mn" || u === "milyon") v *= 1e6;
+  return Math.round(v);
+};
+export function extractSocial(html: string): Social {
+  const out: Social = {};
+  const re = /<script[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi;
+  const nodes: J[] = [];
+  for (const m of html.matchAll(re)) { try { walk(JSON.parse(m[1].trim()), nodes); } catch { /* skip */ } }
+  for (const n of nodes) {
+    const ar = (n.aggregateRating || (isType(n, "aggregaterating") ? n : null)) as J | null;
+    if (ar && typeof ar === "object") {
+      const r = num(ar.ratingValue), best = num(ar.bestRating) || 5;
+      if (r && r > 0) out.rating = Math.round((r / best) * 5 * 10) / 10;
+      const c = count(ar.reviewCount) ?? count(ar.ratingCount);
+      if (c != null) out.reviews = Math.round(c);
+      if (out.rating) break;
+    }
+  }
+  if (!out.rating) {
+    const m = html.match(/itemprop\s*=\s*["']?ratingValue["']?[^>]*content\s*=\s*["']([\d.,]+)/i) || html.match(/content\s*=\s*["']([\d.,]+)["'][^>]*itemprop\s*=\s*["']?ratingValue/i);
+    if (m) { const r = normalizeNumber(m[1], true); if (r && r <= 5) out.rating = r; else if (r && r <= 10) out.rating = Math.round(r * 5) / 10; }
+    const c = html.match(/itemprop\s*=\s*["']?(?:reviewCount|ratingCount)["']?[^>]*content\s*=\s*["']([\d.,]+)/i);
+    if (c) { const n = count(c[1]); if (n != null) out.reviews = n; }
+  }
+  const text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+  const sm = text.match(/([\d.,]+\s*(?:b|bin|k|m)?\+?)\s*(?:adet\s*)?(?:ürün\s*)?(?:satıldı|satılmış|sold|verkauft|vendus?|vendidos?|venduti|продано)/i)
+    || text.match(/(?:satış|sold|sales)\s*[:(]?\s*([\d.,]+\s*(?:b|bin|k|m)?\+?)/i);
+  if (sm) { const v = kNum(sm[1]); if (v != null && v > 0 && v < 1e9) out.sold = v; }
+  return out;
+}

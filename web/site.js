@@ -476,7 +476,7 @@
           <label for="coCompany">${t('co.company')}</label><input id="coCompany" name="company" required maxlength="80" autocomplete="organization">
           <label for="coSite">${t('co.site')} <span class="mut" style="font-weight:400">(${t('co.optional')})</span></label><input id="coSite" name="site" type="text" inputmode="url" maxlength="200" placeholder="www.magazam.com" autocomplete="url">
           <label for="coSector">${t('co.sector')}</label>
-          <select id="coSector" name="sector">${['s1','s2','s3','s4','s5','s6'].map(s => `<option value="${s}">${t('sector.'+s)}</option>`).join('')}</select>
+          <select id="coSector" name="sector">${PS.SECTORS.map(s => `<option value="${s}">${t('sector.'+s)}</option>`).join('')}</select>
           <label for="coEmail">${t('co.email')}</label><input id="coEmail" name="email" type="email" required autocomplete="email">
           <label for="coPass">${t('co.pass')}</label><input id="coPass" name="password" type="password" minlength="8" required autocomplete="new-password">
           <label class="row" style="font-weight:400;gap:8px"><input type="checkbox" id="coRem" name="remember" ${PS.remember() ? 'checked' : ''} style="width:20px;min-height:20px;flex:none"> <span>${t('li.remember')}</span></label>

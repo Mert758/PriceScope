@@ -214,19 +214,38 @@
   const productPicker = () => `<label for="pPick">${t('col.product')}</label><select id="pPick" style="max-width:420px">${ws.products.map(p => `<option value="${p.id}" ${p.id===selPid?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`;
   const curProd = () => { if (!ws.products.find(p => p.id === selPid)) selPid = ws.products[0]?.id; return ws.products.find(p => p.id === selPid); };
 
+  /* what the competitors' rating, reviews and units sold say next to their price */
+  const socInsight = p => {
+    const ls = prices(p).filter(l => l.rating || l.reviews || l.sold);
+    if (!ls.length) return `<p class="tiny mut" style="margin:12px 0 0">${t('so.none')}</p>`;
+    const name = l => esc(compName(l.cid)), out = [];
+    const best = [...ls].filter(l => l.rating).sort((a, b) => b.rating - a.rating || (b.reviews || 0) - (a.reviews || 0))[0];
+    const top = [...ls].filter(l => l.sold).sort((a, b) => b.sold - a.sold)[0];
+    const cheap = [...ls].sort((a, b) => a.price - b.price)[0];
+    if (best) out.push(t('so.best', { c: name(best), r: PS.num(best.rating, 1), n: PS.num(best.reviews || 0, 0), p: PS.money(best.price) }));
+    if (top) out.push(t('so.top', { c: name(top), s: PS.num(top.sold, 0), p: PS.money(top.price) }));
+    if (best && best.price > p.me) out.push(t('so.premium', { c: name(best) }));
+    if (cheap && best && cheap !== best && cheap.rating && best.rating - cheap.rating >= 0.5) out.push(t('so.cheapLow', { c: name(cheap), r: PS.num(cheap.rating, 1) }));
+    if (top && top.price < p.me) out.push(t('so.volume', { c: name(top) }));
+    return `<div class="notice" style="margin-top:12px"><strong>${t('so.h')}</strong><ul class="small" style="margin:6px 0 0;padding-inline-start:18px">${out.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
+  };
+
   V.compare = () => {
     const p = curProd();
     if (!p) return `<h1 style="font-size:32px">${t('tab.compare')}</h1><p class="mut">${t('prod.none')}</p>`;
-    const rows = [{ name: t('home.you'), price: p.me, me: true }].concat(prices(p).map(l => ({ name: compName(l.cid), price: l.price, url: l.url }))).sort((a, b) => a.price - b.price);
+    const rows = [{ name: t('home.you'), price: p.me, me: true }].concat(prices(p).map(l => ({ name: compName(l.cid), price: l.price, url: l.url, rating: l.rating, reviews: l.reviews, sold: l.sold }))).sort((a, b) => a.price - b.price);
+    const hasSoc = rows.some(r => r.rating || r.reviews || r.sold);
+    const fmtN = n => n == null ? '–' : PS.num(n, 0);
     const max = Math.max(...rows.map(r => r.price)) * 1.04, lo = lowest(p);
     return `<h1 style="font-size:32px">${t('tab.compare')}</h1>${productPicker()}
     <div class="grid g2" style="margin-top:20px">
       <div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(p.name)}</h3>${posTag(p)}</div>
         <div class="cmp" style="margin-top:16px">${rows.map(r => `<div class="r ${r.me ? 'me' : r.price === lo ? 'low' : ''}"><span>${esc(r.name)}</span><div class="bar"><i style="width:${(r.price / max * 100).toFixed(1)}%"></i></div><strong style="text-align:end">${PS.money(r.price)}</strong></div>`).join('')}</div>
-        <div class="scroll" style="margin-top:16px"><table class="stack"><thead><tr><th>${t('col.store')}</th><th class="n">${t('col.price')}</th><th class="n">${t('col.vsYou')}</th><th>${t('col.link')}</th></tr></thead><tbody>
-          ${rows.filter(r => !r.me).map(r => `<tr><td>${esc(r.name)}</td><td class="n">${PS.money(r.price)}</td><td class="n ${r.price < p.me ? 'up' : 'down'}">${PS.pct((r.price - p.me) / p.me * 100)}</td><td class="small">${/^https:\/\//.test(r.url || '') ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${t('col.open')}</a>` : '–'}</td></tr>`).join('')}
+        <div class="scroll" style="margin-top:16px"><table class="stack"><thead><tr><th>${t('col.store')}</th><th class="n">${t('col.price')}</th><th class="n">${t('col.vsYou')}</th>${hasSoc ? `<th class="n">★ ${t('so.rating')}</th><th class="n">${t('so.reviews')}</th><th class="n">${t('so.sold')}</th>` : ''}<th>${t('col.link')}</th></tr></thead><tbody>
+          ${rows.filter(r => !r.me).map(r => `<tr><td>${esc(r.name)}</td><td class="n">${PS.money(r.price)}</td><td class="n ${r.price < p.me ? 'up' : 'down'}">${PS.pct((r.price - p.me) / p.me * 100)}</td>${hasSoc ? `<td class="n">${r.rating ? PS.num(r.rating, 1) : '–'}</td><td class="n">${fmtN(r.reviews)}</td><td class="n">${fmtN(r.sold)}</td>` : ''}<td class="small">${/^https:\/\//.test(r.url || '') ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${t('col.open')}</a>` : '–'}</td></tr>`).join('')}
         </tbody></table></div>
         <div class="row" style="margin-top:12px"><button class="btn sm" data-edit="${p.id}">${t('prod.editLinks')}</button><button class="btn sm p" data-goto="smart">${t('tab.smart')}</button></div>
+        ${socInsight(p)}
       </div>
       <div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${t('cmp.history')}</h3>
         <select id="days" style="width:auto"><option value="7">7 ${t('days')}</option><option value="30" selected>30 ${t('days')}</option><option value="60">60 ${t('days')}</option><option value="365">${t('all')}</option></select></div>
@@ -258,7 +277,8 @@
       <div class="sugg">${r ? `<div class="small">${t('sp.suggested')}</div><div class="big">${PS.money(r.price)}</div>
         <p style="margin:10px 0">${t('sp.resMargin')}: <strong>${PS.num(r.margin, 1)}%</strong> · ${t('sp.change')}: <strong>${PS.pct((r.price - p.me) / p.me * 100)}</strong></p>
         <p class="small">${esc(t('sp.why.' + r.why))}</p>
-        <div class="row"><button class="btn p" id="approve" ${r.price === p.me ? 'disabled' : ''}>${t('sp.approve')}</button><span class="small mut">${t('sp.approveNote')}</span></div>` : `<p>${t('sp.invalid')}</p>`}
+        <div class="row"><button class="btn p" id="approve" ${r.price === p.me ? 'disabled' : ''}>${t('sp.approve')}</button><span class="small mut">${t('sp.approveNote')}</span></div>
+        ${socInsight(p)}` : `<p>${t('sp.invalid')}</p>`}
         <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
         <label class="row" style="font-weight:600;gap:10px"><input type="checkbox" disabled style="width:20px;min-height:20px"> ${t('sp.auto')}</label>
         <p class="tiny mut" style="margin:4px 0 0">${t('sp.autoNote')}</p>
@@ -400,7 +420,7 @@
         <ul class="checklist">${SU_TIPS.map(k => `<li><label class="row" style="gap:10px;align-items:flex-start;font-weight:400;margin:0"><input type="checkbox" data-su="${k}" ${done.has(k) ? 'checked' : ''} style="width:20px;min-height:20px;flex:none;margin-top:3px"><span><strong>${t('su.' + k)}</strong><br><span class="small mut">${t('su.' + k + '.d')}</span></span></label></li>`).join('')}</ul></div>
       <form class="card" id="suForm" novalidate><h3>🤖 ${t('su.aiH')}</h3><p class="small mut">${t('su.aiP')}</p>
         <div class="grid g2" style="gap:0 14px">
-          <div><label for="su_sector">${t('co.sector')}</label><select id="su_sector" name="sector">${['s1','s2','s3','s4','s5','s6'].map(x => `<option value="${x}" ${(f.sector || acc.sector) === x ? 'selected' : ''}>${t('sector.' + x)}</option>`).join('')}</select></div>
+          <div><label for="su_sector">${t('co.sector')}</label><select id="su_sector" name="sector">${PS.SECTORS.map(x => `<option value="${x}" ${(f.sector || acc.sector) === x ? 'selected' : ''}>${t('sector.' + x)}</option>`).join('')}</select></div>
           <div><label for="su_channel">${t('su.channel')}</label><select id="su_channel" name="channel">${['own', 'market', 'social', 'mixed'].map(x => `<option value="${x}" ${f.channel === x ? 'selected' : ''}>${t('su.ch.' + x)}</option>`).join('')}</select></div>
         </div>
         <label for="su_product">${t('su.product')}</label>${inp('product', 'text', 'maxlength="200"')}
@@ -525,7 +545,8 @@ Goal / notes: ${f.goal || '-'}`;
       <div><label for="mMargin">${t('sp.margin')}</label><input id="mMargin" name="margin" type="number" step="0.5" min="0" max="95" value="${p?.margin ?? 20}"></div></div>
       <h3 style="margin-top:18px">${t('prod.links')}</h3><p class="tiny mut">${PS.api.live ? t('prod.linksLive') : t('prod.linksNote')}</p>
       ${ws.competitors.map(c => `<fieldset style="border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:8px 12px"><legend class="small" style="font-weight:700">${esc(c.name)}</legend>
-        <div class="grid g2" style="gap:8px"><input name="url_${c.id}" aria-label="URL" placeholder="https://…" value="${esc(linkFor(c.id).url || '')}"><input name="price_${c.id}" aria-label="${t('col.price')}" type="number" step="0.01" placeholder="${t('col.price')}" value="${linkFor(c.id).price ?? ''}"></div></fieldset>`).join('') || `<p class="small mut">${t('comp.none')}</p>`}
+        <div class="grid g2" style="gap:8px"><input name="url_${c.id}" aria-label="URL" placeholder="https://…" value="${esc(linkFor(c.id).url || '')}"><input name="price_${c.id}" aria-label="${t('col.price')}" type="number" step="0.01" placeholder="${t('col.price')}" value="${linkFor(c.id).price ?? ''}"></div>
+        <div class="grid g3" style="gap:8px;margin-top:6px"><input name="rt_${c.id}" type="number" step="0.1" min="0" max="5" aria-label="${t('so.rating')}" placeholder="★ ${t('so.rating')}" value="${linkFor(c.id).rating ?? ''}"><input name="rv_${c.id}" type="number" step="1" min="0" aria-label="${t('so.reviews')}" placeholder="${t('so.reviews')}" value="${linkFor(c.id).reviews ?? ''}"><input name="sd_${c.id}" type="number" step="1" min="0" aria-label="${t('so.sold')}" placeholder="${t('so.sold')}" value="${linkFor(c.id).sold ?? ''}"></div></fieldset>`).join('') || `<p class="small mut">${t('comp.none')}</p>`}
       <h3 style="margin-top:18px">${t('alarm.h')}</h3>
       <div class="grid g2" style="gap:8px"><select name="alarmType" aria-label="${t('alarm.when')}">${['none', 'below', 'undercut', 'any'].map(k => `<option value="${k}" ${(p?.alarm?.type || 'none') === k ? 'selected' : ''}>${t('alarm.' + k)}</option>`).join('')}</select>
         <input name="alarmValue" type="number" step="0.01" min="0" aria-label="${t('alarm.value')}" placeholder="${t('alarm.value')}" value="${p?.alarm?.value ?? ''}"></div>
@@ -533,7 +554,12 @@ Goal / notes: ${f.goal || '-'}`;
     if (!res) return;
     const alarm = res.alarmType === 'none' ? null : { type: res.alarmType, ...(res.alarmType === 'below' ? { value: +res.alarmValue || 0 } : {}) };
     if (alarm?.type === 'below' && !(alarm.value > 0)) return PS.toast(t('alarm.needValue'));
-    const links = ws.competitors.map(c => ({ cid: c.id, url: (res['url_' + c.id] || '').trim(), price: Math.max(0, +res['price_' + c.id] || 0) })).filter(l => l.url || l.price);
+    const soc = (v, max) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n > 0 ? Math.min(max, n) : undefined; };
+    const links = ws.competitors.map(c => {
+      const l = { cid: c.id, url: (res['url_' + c.id] || '').trim(), price: Math.max(0, +res['price_' + c.id] || 0) };
+      const rt = soc(res['rt_' + c.id], 5), rv = soc(res['rv_' + c.id], 1e9), sd = soc(res['sd_' + c.id], 1e9);
+      if (rt) l.rating = Math.round(rt * 10) / 10; if (rv) l.reviews = Math.round(rv); if (sd) l.sold = Math.round(sd);
+      return l; }).filter(l => l.url || l.price);
     if (!(+res.me >= 0) || !(+res.cost >= 0) || +res.margin < 0 || +res.margin >= 100) return PS.toast(t('err.negative'));
     if (links.some(l => l.url && !okUrl(l.url))) return PS.toast(t('err.url'));
     const data = { name: res.name.trim() || '—', sku: res.sku.trim(), me: +res.me || 0, cost: +res.cost || 0, margin: +res.margin || 0, links, alarm };
@@ -800,8 +826,8 @@ Goal / notes: ${f.goal || '-'}`;
 
   const findProd = q => { q = String(q || '').toLowerCase(); return ws.products.find(p => p.id === q) || ws.products.find(p => p.name.toLowerCase().includes(q) || p.sku.toLowerCase() === q); };
   const tools = () => [
-    { name: 'list_products', description: 'List all tracked products with my price, cost, target margin, lowest competitor price and position.',
-      execute: () => ws.products.map(p => ({ id: p.id, name: p.name, sku: p.sku, my_price: p.me, cost: p.cost, target_margin_pct: p.margin, lowest_competitor: lowest(p), position: position(p), competitors: Object.fromEntries(prices(p).map(l => [compName(l.cid), l.price])) })) },
+    { name: 'list_products', description: 'List all tracked products with my price, cost, target margin, lowest competitor price and position, and for each competitor its price, rating (out of 5), number of reviews and units sold when known. Use rating, reviews and sales to judge whether a cheaper or dearer price makes sense.',
+      execute: () => ws.products.map(p => ({ id: p.id, name: p.name, sku: p.sku, my_price: p.me, cost: p.cost, target_margin_pct: p.margin, lowest_competitor: lowest(p), position: position(p), competitors: Object.fromEntries(prices(p).map(l => [compName(l.cid), { price: l.price, rating_out_of_5: l.rating ?? null, reviews: l.reviews ?? null, units_sold: l.sold ?? null }])) })) },
     { name: 'price_history', description: 'Price history of one product for the last N days (my price and each competitor).',
       inputSchema: { type: 'object', properties: { product: { type: 'string', description: 'product id, name or SKU' }, days: { type: 'number' } }, required: ['product'] },
       execute: ({ product, days = 30 }) => { const p = findProd(product); if (!p) throw new Error('product not found');
@@ -829,7 +855,7 @@ Goal / notes: ${f.goal || '-'}`;
   ];
 
   const sys = () => `You are the PriceScope AI assistant inside a competitor price tracking app for online stores. Company: ${acc.company}. Plan: ${acc.plan}. Product price currency: ${ws.currency || 'TL'}. Today: ${new Date().toLocaleDateString('en-CA')}.
-Always answer in ${PS.langName()}. Be concise and practical (short paragraphs or bullet lines, no markdown tables, no headings). Use the tools to read real data before answering about products, prices or competitors; never invent numbers.
+Always answer in ${PS.langName()}. Be concise and practical (short paragraphs or bullet lines, no markdown tables, no headings). Use the tools to read real data before answering about products, prices or competitors; never invent numbers. When competitors' rating, reviews or units sold are known, take them into account: a better-rated or better-selling competitor can justify a different price than the cheapest one.
 To change the user's own price, call propose_price_change: the owner must approve each change. You can also add competitors, run a price check and open app screens.
 Prices in demo mode are simulated; in live mode they come from official APIs/feeds and permitted sources that respect sites' terms.`;
 

@@ -326,7 +326,7 @@ window.PS = window.PS || {};
     async loadWs(acc){
       const [{ data: w }, { data: rows }, { data: ns }] = await Promise.all([
         sb.from('workspaces').select('data,last_check').eq('account_id', acc.id).maybeSingle(),
-        sb.from('price_history').select('id,product_id,t,me,c').eq('account_id', acc.id).order('t', { ascending: false }).limit(6000),
+        sb.from('price_history').select('id,product_id,t,me,c,m').eq('account_id', acc.id).order('t', { ascending: false }).limit(6000),
         sb.from('notifications').select('id,ts,type,payload,read').eq('account_id', acc.id).order('ts', { ascending: false }).limit(200)
       ]);
       let ws;
@@ -338,11 +338,14 @@ window.PS = window.PS || {};
       }
       ws = { ...PS.newWorkspace(acc), ...w.data, lastCheck: ms(w.last_check) };
       const byP = new Map();
-      (rows || []).slice().reverse().forEach(r => { const l = byP.get(r.product_id) || []; l.push({ id: 'h' + r.id, t: ms(r.t), me: r.me == null ? null : +r.me, c: r.c || {} }); byP.set(r.product_id, l); });
+      (rows || []).slice().reverse().forEach(r => { const l = byP.get(r.product_id) || []; l.push({ id: 'h' + r.id, t: ms(r.t), me: r.me == null ? null : +r.me, c: r.c || {}, m: r.m || {} }); byP.set(r.product_id, l); });
       ws.products = (ws.products || []).map(p => {
         const hist = byP.get(p.id) || [];
         const lastC = hist.length ? hist[hist.length - 1].c : {};
-        return { ...p, hist, links: (p.links || []).map(l => ({ ...l, price: lastC[l.cid] ?? l.price ?? 0 })) };
+        // rating / reviews / units sold read by the price checker win over values typed in by hand
+        const lastM = [...hist].reverse().find(h => h.m && Object.keys(h.m).length)?.m || {};
+        hist.forEach(h => { delete h.m; });
+        return { ...p, hist, links: (p.links || []).map(l => ({ ...l, price: lastC[l.cid] ?? l.price ?? 0, ...(lastM[l.cid] || {}) })) };
       });
       ws.notifications = (ns || []).map(n => ({ ...(n.payload || {}), id: n.id, ts: ms(n.ts), type: n.type, read: n.read }));
       known = { hist: new Set((rows || []).map(r => 'h' + r.id)), ntf: new Map(ws.notifications.map(n => [n.id, n.read])), pids: new Set(ws.products.map(p => p.id)) };

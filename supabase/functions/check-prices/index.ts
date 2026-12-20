@@ -3,7 +3,7 @@
 //  - called by a signed-in customer ("Check now") -> only that customer's account
 import { json, preflight } from "../_shared/http.ts";
 import { admin, getAccount, getPricing, isActive, planOf, userFrom, type Account, type Pricing } from "../_shared/db.ts";
-import { extractPrice } from "../_shared/parse.ts";
+import { extractPrice, extractSocial, type Social } from "../_shared/parse.ts";
 import { fetchPage } from "../_shared/fetcher.ts";
 import { pt, sendPush } from "../_shared/push.ts";
 import { fmt, latestByProduct, type HistRow, type WorkspaceData } from "../_shared/workspace.ts";
@@ -31,12 +31,13 @@ async function checkAccount(acc: Account, pr: Pricing): Promise<Result> {
   // plan limits are enforced here too (the browser could be bypassed): only the first N competitors are checked
   const known = new Set((ws.competitors || []).slice(0, plan.competitors || 999).map((c) => c.id));
 
-  const { data: rows } = await admin.from("price_history").select("product_id,t,me,c").eq("account_id", acc.id)
+  const { data: rows } = await admin.from("price_history").select("product_id,t,me,c,m").eq("account_id", acc.id)
     .order("t", { ascending: false }).limit(5000);
   const last = latestByProduct((rows || []) as HistRow[]);
 
   const jobs = products.flatMap((p) => (p.links || []).filter((l) => l.url && known.has(l.cid)).map((l) => ({ p, l })));
   const found = new Map<string, Record<string, number>>();
+  const social = new Map<string, Record<string, Social>>(); // rating / reviews / units sold per competitor
   await pool(jobs, CONCURRENCY, async ({ p, l }) => {
     res.checked++;
     try {
@@ -47,6 +48,8 @@ async function checkAccount(acc: Account, pr: Pricing): Promise<Result> {
       const m = found.get(p.id) || {};
       m[l.cid] = r.price;
       found.set(p.id, m);
+      const so = extractSocial(html);
+      if (so.rating || so.reviews || so.sold) { const sm = social.get(p.id) || {}; sm[l.cid] = so; social.set(p.id, sm); }
     } catch (e) {
       res.errors.push({ prod: p.name, comp: compName(l.cid), error: (e as Error).message.slice(0, 120) });
     }
@@ -62,8 +65,12 @@ async function checkAccount(acc: Account, pr: Pricing): Promise<Result> {
     const merged = { ...oldC, ...got };
     const changed = Object.entries(got).some(([k, v]) => oldC[k] !== v);
     const stale = !prev || Date.now() - new Date(prev.t).getTime() > 864e5;
-    if (changed || (stale && Object.keys(got).length)) {
-      newRows.push({ account_id: acc.id, product_id: p.id, t: now, me: p.me, c: merged, source: "check" });
+    const oldM = ((prev as unknown as { m?: Record<string, Social> })?.m || {}) as Record<string, Social>;
+    const gotM = social.get(p.id) || {};
+    const mergedM = { ...oldM, ...gotM };
+    const socialChanged = JSON.stringify(mergedM) !== JSON.stringify(oldM);
+    if (changed || socialChanged || (stale && Object.keys(got).length)) {
+      newRows.push({ account_id: acc.id, product_id: p.id, t: now, me: p.me, c: merged, m: mergedM, source: "check" });
     }
     if (!prev) continue; // first prices for this product: nothing to compare with yet
     for (const a of evaluate(p, compName, oldC, got, ws.rules)) {
