@@ -471,7 +471,7 @@
           ${cont ? '' : `
           <label for="coName">${t('co.name')}</label><input id="coName" name="name" required autocomplete="name">
           <label for="coCompany">${t('co.company')}</label><input id="coCompany" name="company" required maxlength="80" autocomplete="organization">
-          <label for="coSite">${t('co.site')} <span class="mut" style="font-weight:400">(${t('co.optional')})</span></label><input id="coSite" name="site" type="url" inputmode="url" maxlength="200" placeholder="https://" autocomplete="url">
+          <label for="coSite">${t('co.site')} <span class="mut" style="font-weight:400">(${t('co.optional')})</span></label><input id="coSite" name="site" type="text" inputmode="url" maxlength="200" placeholder="www.magazam.com" autocomplete="url">
           <label for="coSector">${t('co.sector')}</label>
           <select id="coSector" name="sector">${['s1','s2','s3','s4','s5','s6'].map(s => `<option value="${s}">${t('sector.'+s)}</option>`).join('')}</select>
           <label for="coEmail">${t('co.email')}</label><input id="coEmail" name="email" type="email" required autocomplete="email">
@@ -521,8 +521,9 @@
       if (!cont){
         if (!f.name.trim()) return err.textContent = t('err.fill');
         if (!(f.company || '').trim()) return err.textContent = t('err.company');
-        if ((f.site || '').trim()){ let u = f.site.trim(); if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
-          try{ const x = new URL(u); if (!/^https?:$/.test(x.protocol) || !x.hostname.includes('.')) throw 0; f.site = x.href; }catch{ return err.textContent = t('err.url'); } } else f.site = '';
+        // the website link is optional: a usable address is kept, anything else is simply left out (never blocks the sign-up)
+        { let u = String(f.site || '').trim(); if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+          try{ const x = new URL(u); f.site = /^https?:$/.test(x.protocol) && /\.[a-z]{2,}$/i.test(x.hostname) ? x.href : ''; }catch{ f.site = ''; } }
         if (!/^\S+@\S+\.\S+$/.test(f.email)) return err.textContent = t('err.email');
         if ((f.password||'').length < 8) return err.textContent = t('err.pass8');
         if (!f.terms) return err.textContent = t('err.terms');
