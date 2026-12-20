@@ -480,7 +480,7 @@ Goal / notes: ${f.goal || '-'}`;
     const p = planOf(), pr = pricing;
     if (acc.comp) return `<h1 style="font-size:32px">${t('tab.billing')}</h1>
       <div class="card" style="max-width:640px"><span class="tag">★ ${t('bill.compTag')}</span><h3 style="margin-top:10px">${t('bill.compH')}</h3><p class="mut" style="margin:0">${t('bill.compP')}</p></div>`;
-    const stx = acc.startup ? `<div class="notice ${acc.startup.status === 'rejected' ? 'w' : ''}" style="margin-bottom:16px">🚀 <strong>${t('su.tag')}</strong> · ${t('su.status.' + acc.startup.status, {a: PS.money(pr.startup.monthly, pr.currency), p: PS.money((pr.plans.find(x => x.id === (pr.startup.plan || 'pro')) || p).monthly, pr.currency)})}</div>` : '';
+    const stx = acc.startup ? `<div class="notice ${acc.startup.status === 'rejected' ? 'w' : ''}" style="margin-bottom:16px">🚀 <strong>${t('su.tag')}</strong> · ${t('su.status.' + acc.startup.status, {a: PS.money(PS.accountPrice(pr, { ...acc, startup: { status: 'approved' } }, pr.plans.find(x => x.id === (pr.startup.plan || 'pro')) || p, 'monthly'), pr.currency), p: PS.money(PS.accountPrice(pr, { ...acc, startup: null }, pr.plans.find(x => x.id === (pr.startup.plan || 'pro')) || p, 'monthly'), pr.currency)})}</div>` : '';
     return `<h1 style="font-size:32px">${t('tab.billing')}</h1>${stx}
     <div class="grid g2" style="align-items:start">
       <div class="card"><h3>${t('bill.sub')}</h3>
