@@ -709,7 +709,8 @@ Goal / notes: ${f.goal || '-'}`;
       const company = el.querySelector('#acCompany').value.trim().slice(0, 80);
       if (!company){ el.querySelector('#acCompany').focus(); return PS.toast(t('err.company')); }
       await updateAcc({ company, name: el.querySelector('#acName').value.trim() || acc.name }); PS.toast(t('saved')); draw(); });
-    el.querySelector('#cancelSub')?.addEventListener('click', async () => { if (await PS.confirm(t('bill.cancel'), t('bill.cancelQ'))){ try{ const r = await PS.api.cancel(); acc = await PS.api.me(); PS.toast(r?.at_period_end ? t('bill.cancelEnd', {d: PS.date(acc.renews)}) : t('saved')); }catch{ PS.toast(t('err.save')); } draw(); } });
+    el.querySelector('#cancelSub')?.addEventListener('click', async () => { if (await PS.confirm(t('bill.cancel'), t('bill.cancelQ'))){ try{ const r = await PS.api.cancel(); acc = await PS.api.me(); PS.toast(r?.at_period_end ? t('bill.cancelEnd', {d: PS.date(acc.renews)}) : t('saved')); }catch{ PS.toast(t('err.save')); } // cancelled at once (no paid period left): back to the locked screen
+      acc.status === 'cancelled' ? PS.render() : draw(); } });
     el.querySelector('#agentFab').addEventListener('click', () => can('ai') ? PS.agentToggle() : PS.modal(locked('ai').replace('class="lock"', 'class="lock" style="border:0;margin:0"'), (m, close) => m.querySelector('[data-upgrade]')?.addEventListener('click', () => { close(null); upgradeTo('ai'); })));
     el.querySelectorAll('[data-upgrade]').forEach(b => b.addEventListener('click', () => { const p = pricing.plans.find(x => x.id === b.dataset.upgrade); if (p) changeSub(p.id, acc.cycle); }));
   };
