@@ -1,0 +1,52 @@
+@import "tailwindcss";
+@import "@fontsource-variable/hanken-grotesk";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-600.css";
+
+@theme {
+  --color-navy: #14233c;
+  --color-navy-2: #20344f;
+  --color-ink: #1a2942;
+  --color-muted: #5a687c;
+  --color-line: #dfe5eb;
+  --color-ground: #f3f5f8;
+  --color-green: #1f7452;
+  --color-green-soft: #e5f1eb;
+  --color-blue: #2f6db5;
+  --color-blue-soft: #e8f0f9;
+  --color-amber: #8f5a0a;
+  --color-amber-soft: #fbf1dc;
+  --color-red: #b0352b;
+  --color-red-soft: #fbebe9;
+  --font-sans: "Hanken Grotesk Variable", "IBM Plex Sans Arabic", system-ui, sans-serif;
+}
+
+@layer base {
+  html { color: var(--color-ink); background: var(--color-ground); font-variant-numeric: tabular-nums; -webkit-text-size-adjust: 100%; }
+  body { font-size: 15px; line-height: 1.5; }
+  button, a, select, summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  h1 { font-size: 26px; line-height: 1.2; font-weight: 650; letter-spacing: -.015em; }
+  h2 { font-size: 17px; line-height: 1.35; font-weight: 620; }
+  :lang(ar) h1 { letter-spacing: 0; }
+  :focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
+  dialog { margin: auto; color: inherit; }
+  dialog::backdrop { background: rgb(20 35 60 / .45); }
+}
+@layer components {
+  .panel { background: #fff; border: 1px solid var(--color-line); border-radius: 12px; box-shadow: 0 1px 2px rgb(20 35 60 / .04); }
+  .input { width: 100%; min-height: 40px; padding: 8px 11px; border: 1px solid #c6cfd9; border-radius: 8px; background: #fff; color: inherit; }
+  .input[aria-invalid="true"] { border-color: var(--color-red); }
+  .link { color: var(--color-blue); font-weight: 550; }
+  .link:hover { text-decoration: underline; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media print {
+  @page { margin: 14mm; }
+  html, body { background: #fff; }
+  .no-print { display: none !important; }
+  .panel { border: 0; box-shadow: none; break-inside: avoid; padding: 0 !important; }
+  .print-only { display: block !important; }
+  main { padding: 0 !important; margin: 0 !important; }
+}
+.print-only { display: none; }
