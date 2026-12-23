@@ -141,6 +141,7 @@ describe("demo business", () => {
     expect(recommend(l, t).every((x) => x.impact > 0 && Number.isFinite(x.impact) && x.evidence.length > 0)).toBe(true);
     expect(customerStats(l, rollingMonth(t), rollingMonth(t, 1), t).fresh).toBeGreaterThan(0);
   });
+  it("has no two guests with the same name", () => { const c = buildDemo(T).customers; expect(new Set(c.map((x) => x.name)).size).toBe(c.length); });
   it("is identical for everybody on the same day", () => expect(buildDemo(T)).toEqual(buildDemo(T)));
 });
 

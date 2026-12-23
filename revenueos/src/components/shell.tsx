@@ -52,7 +52,7 @@ export function AppShell({ switcher }: { switcher?: ReactNode }) {
         </header>
         {w.resetDemo && (
           <div className="no-print flex flex-wrap items-center gap-x-4 gap-y-1.5 bg-navy px-4 py-2 text-sm text-white lg:px-8">
-            <FlaskConical size={16} aria-hidden /><p className="min-w-0 flex-1">{t("demo.banner")} <span className="opacity-75">({t("demo.asOf", { date: w.fmt.date(w.today) })})</span></p>
+            <FlaskConical size={16} aria-hidden className="max-sm:hidden" /><p className="min-w-0 flex-1 max-sm:basis-full">{t("demo.banner")} <span className="opacity-75">({t("demo.asOf", { date: w.fmt.date(w.today) })})</span></p>
             <button type="button" className="underline underline-offset-2" onClick={() => void attempt(w.resetDemo!, t("set.demoResetDone"))}>{t("demo.reset")}</button><NavLink to="/signup" className="font-medium underline underline-offset-2">{t("demo.start")}</NavLink>
           </div>
         )}

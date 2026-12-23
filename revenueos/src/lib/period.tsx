@@ -28,7 +28,7 @@ export function usePeriod(): { range: Range; prev: Range; valid: boolean } {
 export function PeriodPicker() {
   const { t } = useTranslation(), { choice, set } = useContext(Ctx)!, { today, fmt } = useWorkspace(), { prev, valid } = usePeriod();
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex max-w-full min-w-0 flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
         <Tabs label={t("period.from")} value={choice.preset} options={[...PRESETS.map((p): [Preset | "custom", string] => [p, t(`period.${LABEL[p]}`)]), ["custom", t("period.custom")]]}
           onChange={(p) => set(p === "custom" ? { preset: p, from: addDays(addMonths(today, -1), 1), to: today } : { preset: p })} />

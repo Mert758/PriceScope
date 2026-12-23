@@ -60,7 +60,7 @@ export default function Analyst() {
             {lost && suggestions}
             {busy && <p role="status" className="animate-[pulse2_1.4s_ease-in-out_infinite] text-muted">{t("ai.thinking")}</p>}
             {failed && <Notice tone="bad" action={<Button size="sm" kind="secondary" onClick={() => void ask(failed.question, true)}>{t("ai.useBuiltin")}</Button>}>{t(`ai.err.${failed.code}`, { defaultValue: t("ai.err.other") })}</Notice>}
-            <div ref={end} />
+            <div ref={end} className="scroll-mb-40" />
           </div>
           <form className="sticky bottom-0 rounded-b-xl border-t border-line bg-surface p-4" onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
             <div className="flex items-end gap-2">

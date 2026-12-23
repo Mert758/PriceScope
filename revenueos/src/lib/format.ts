@@ -9,7 +9,15 @@ const utc = (d: ISODate) => new Date(`${d}T00:00:00Z`);
 export function makeFormat(lang: string, currency: string, t: (k: string) => string) {
   const tag = TAG[lang] ?? "en-US";
   const cache = new Map<string, Intl.NumberFormat>();
-  const nf = (o: Intl.NumberFormatOptions) => { const k = JSON.stringify(o); let f = cache.get(k); if (!f) cache.set(k, (f = new Intl.NumberFormat(tag, o))); return f; };
+  // Inside right-to-left text, signs and currency symbols jump to the wrong side. Numbers are therefore
+  // written the Latin way in Arabic and wrapped in direction marks (U+2066, U+2069).
+  const rtl = lang === "ar";
+  const nf = (o: Intl.NumberFormatOptions) => {
+    const k = JSON.stringify(o);
+    let f = cache.get(k);
+    if (!f) cache.set(k, (f = new Intl.NumberFormat(rtl ? "en-US" : tag, o.style === "currency" ? { ...o, currencyDisplay: "narrowSymbol" } : o)));
+    return { format: (v: number) => (rtl ? `\u2066${f.format(v)}\u2069` : f.format(v)) };
+  };
   const df = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(tag, { ...o, timeZone: "UTC" });
   const short = df({ day: "numeric", month: "short" }), full = df({ day: "numeric", month: "short", year: "numeric" });
   const my = df({ month: "long", year: "numeric" }), mShort = df({ month: "short", year: "2-digit" });

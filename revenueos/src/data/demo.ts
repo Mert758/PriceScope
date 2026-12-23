@@ -65,7 +65,7 @@ export function buildDemo(today: ISODate): Dataset {
   }));
 
   const customers = Array.from({ length: 140 }, (_, i) => {
-    const name = `${FIRST[i % FIRST.length]} ${LAST[(i * 7 + Math.floor(i / FIRST.length)) % LAST.length]}`;
+    const name = `${FIRST[i % FIRST.length]} ${LAST[((i % FIRST.length) * 7 + Math.floor(i / FIRST.length)) % LAST.length]}`;
     return { id: `cus-${i + 1}`, name, email: `${name.toLowerCase().replace(/ /g, ".")}${i}@example.com`, phone: null };
   });
   // Each guest has a join day, a habit strength, and maybe a day on which visits fade out.

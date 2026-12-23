@@ -42,3 +42,8 @@ it("every engine result has its sentences, with all values filled in", () => {
   }
   expect(miss).toEqual([]);
 });
+it("the built-in analyst understands its own suggested questions in every language", async () => {
+  const { detectIntent } = await import("@engine");
+  const wrong = Object.entries({ en, tr, de, es, ar }).flatMap(([lang, l]) => INTENTS.filter((i) => detectIntent(l.ai.q[i]) !== i).map((i) => `${lang}: ${l.ai.q[i]} -> ${detectIntent(l.ai.q[i])}`));
+  expect(wrong).toEqual([]);
+});

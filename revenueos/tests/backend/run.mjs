@@ -76,6 +76,21 @@ must(await ann.db.from("cash_transactions").insert({ business_id: A, occurred_on
 ds = must(await ann.db.rpc("business_dataset", { p_business: A }));
 same("records beyond the history limit keep counting as cash", [ds.cash.length, new engine.Ledger(ds).cashBalance(day(0))], [0, 1263.8]);
 
+// Size: two years of a busy restaurant in one import, loaded at once. The hosted limit per call is 8 seconds.
+const many = Array.from({ length: 16_000 }, (_, i) => ({ sold_on: day(-(i % 300)), reference: `L${i}`, customer: i % 2 ? `Guest ${i % 3000}` : null, items: Array.from({ length: 4 }, (_, k) => ({ product: `Dish ${(i + k * 7) % 400}`, quantity: 1, unit_price: 10, unit_cost: 4 })) }));
+const timed = async (run) => { const t = performance.now(), r = await run(); return [must(r), performance.now() - t]; };
+const [big, tImport] = await timed(() => ann.db.rpc("import_records", { p_business: A, p_kind: "sales", p_source: "csv", p_file: "big.csv", p_rows: many }));
+const [all, tLoad] = await timed(() => ann.db.rpc("business_dataset", { p_business: A }));
+console.log(`16,000 sales with 64,000 items: import ${Math.round(tImport)} ms, load ${Math.round(tLoad)} ms`);
+check("a large import finishes well within the limit", tImport < 6000, `${tImport}`);
+check("a large business loads well within the limit", tLoad < 4000, `${tLoad}`);
+same("and is complete", new engine.Ledger(all).summary({ from: day(-400), to: day(0) }).orders, 16_002);
+const [, tUndo] = await timed(() => ann.db.from("import_batches").delete().eq("id", big));
+check("undoing it finishes well within the limit", tUndo < 6000, `${tUndo}`);
+console.log(`undo ${Math.round(tUndo)} ms`);
+must(await service.from("customers").delete().eq("business_id", A).like("name", "Guest %"));
+must(await service.from("products").delete().eq("business_id", A).like("name", "Dish %"));
+
 // Isolation
 for (const t of ["businesses", "products", "customers", "sales", "sale_items", "expenses", "invoices", "cash_transactions", "suppliers", "import_batches", "subscriptions", "memberships"]) {
   const col = t === "businesses" ? "id" : "business_id";

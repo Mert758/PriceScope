@@ -206,7 +206,9 @@ function existing(kind: ImportKind, ds: Dataset): Set<string> {
     case "expenses": return new Set(ds.expenses.map(keys.expense));
     case "invoices": return new Set(ds.invoices.map(keys.invoice));
     case "products": return new Set(ds.products.map((p) => lower(p.name)));
-    case "customers": return new Set(ds.customers.flatMap((c) => [lower(c.name), keys.customer(c)]));
+    case "customers":
+      // A customer known by name only (created by a sales import) also matches a row that adds an address.
+      return new Set(ds.customers.flatMap((c) => (c.email ? [keys.customer(c)] : [keys.customer(c), `n|${lower(c.name)}`])));
   }
 }
 
@@ -279,7 +281,7 @@ export function buildRows(kind: ImportKind, sheet: Sheet, map: Mapping, o: Optio
       const name = str("name");
       if (!name) return bad("required", "name");
       const data = { name, email: str("email", 254)?.toLowerCase() ?? null, phone: str("phone", 40) };
-      push(data, keys.customer(data));
+      push(data, known.has(`n|${lower(name)}`) ? lower(name) : keys.customer(data));
     } else {
       const num = str("number", 80), party = str("party", 160), on = day("issued_on"), a = number("amount"), cost = number("direct_cost");
       if (!num) return bad("required", "number");
@@ -338,6 +340,8 @@ export function readInvoice(lines: string[], locale = "en"): InvoiceGuess {
   let amount: number | null = null;
   for (const t of TOTALS) { amount = after(t, amounts); if (amount && amount > 0) break; }
   const labels = /invoice|fatura|rechnung|factura|فاتورة|\bdate\b|page|seite|sayfa|página|bill to|sold to/i;
-  const party = text.slice(0, 12).find((l) => /\p{L}{2,}/u.test(l) && !labels.test(l) && !/^[\d\s.,:/-]+$/.test(l) && l.length <= 80) ?? null;
+  // Wide gaps separate columns, e.g. the sender on the left and the word INVOICE on the right.
+  const cells = lines.slice(0, 14).flatMap((l) => l.split(/\s{2,}/)).map((l) => l.trim()).filter(Boolean);
+  const party = cells.slice(0, 16).find((l) => /\p{L}{2,}/u.test(l) && !labels.test(l) && !/^[\d\s.,:/-]+$/.test(l) && l.length <= 80) ?? null;
   return { number, party, issued_on: issued, due_on: due, amount: amount && amount > 0 ? Math.round(amount * 100) / 100 : null, category: categorize(party) ?? categorize(...text.slice(0, 40)) };
 }

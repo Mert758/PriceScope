@@ -23,13 +23,13 @@ export interface Answer { intent: Intent | null; period: Range | null; compared:
 
 const WORDS: [Intent, RegExp][] = [
   ["forecast", /forecast|next month|expected cash|predict|project|tahmin|gelecek ay|önümüzdeki|beklenen|prognos|nächsten monat|erwartet|pronóstic|próximo mes|esperad|previsi|توقع|الشهر القادم|المقبل/],
-  ["risks", /risk|danger|worr|threat|tehlike|gefahr|sorge|riesgo|peligro|مخاطر|خطر/],
+  ["risks", /risk|risik|danger|worr|threat|tehlike|gefahr|sorge|riesgo|peligro|مخاطر|خطر/],
   ["customers", /customer|client|buyer|müşteri|kunde|cliente|عملاء|العملاء|زبائن|عميل/],
-  ["weak_products", /(under-?perform|worst|weak|least|slow|declin|bad).*(product|item|dish|sell)|(product|item|dish).*(under-?perform|worst|weak|declin|least|bad)|(ürün).*(kötü|düşük|zayıf|az|azal)|(en kötü|en az|zayıf|düşük).*(ürün)|(schwach|schlecht|wenigsten).*(produkt)|(produkt).*(schwach|schlecht|unter)|(peor|menos|bajo).*(producto)|(producto).*(peor|bajo|menos)|(منتجات|المنتجات).*(ضعيف|أسوأ|الأقل|أقل|دون)/],
+  ["weak_products", /(under-?perform|worst|weak|least|slow|declin|bad).*(product|item|dish|sell)|(product|item|dish).*(under-?perform|worst|weak|declin|least|bad)|(ürün).*(kötü|düşük|zayıf|az|azal)|(en kötü|en az|zayıf|düşük).*(ürün)|(schwach|schlecht|wenigsten).*(produkt)|(produkt).*(schwach|schlecht|unter)|(peor|menos|bajo).*(producto)|(producto).*(peor|bajo|menos)|(منتجات|المنتجات).*(ضعيف|أضعف|أسوأ|الأقل|أقل|دون)/],
   ["margin", /margin|marj|marge|margen|هامش/],
   ["expenses", /expense|cost|spend|spent|bill|gider|masraf|harcama|maliyet|ausgabe|kosten|gasto|coste|costo|مصروف|المصروفات|نفقات|تكاليف|تكلفة/],
   ["top_products", /product|item|dish|sell|ürün|satan|produkt|verkauft|producto|vend|منتج|المنتجات/],
-  ["cash", /cash|balance|invoice|nakit|bakiye|fatura|kasse|liquid|rechnung|bargeld|efectivo|caja|saldo|factura|نقد|رصيد|فاتور|فواتير/],
+  ["cash", /cash|balance|invoice|nakit|nakd|bakiye|fatura|kasse|liquid|rechnung|bargeld|efectivo|caja|saldo|factura|نقد|رصيد|فاتور|فواتير/],
   ["profit_change", /profit|earn|kâr|\bkar\b|karım|kârım|kazan|gewinn|beneficio|ganancia|ربح|أرباح|الربح/],
   ["revenue", /revenue|sales|turnover|income|ciro|satış|gelir|umsatz|einnahmen|ingreso|ventas|إيراد|مبيعات/],
 ];

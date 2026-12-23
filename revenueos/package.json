@@ -11,7 +11,10 @@
     "typecheck": "tsc --noEmit",
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
-    "test:backend": "node tests/backend/run.mjs"
+    "test:backend": "node tests/backend/run.mjs",
+    "db:stop": "supabase stop",
+    "test:e2e": "node tests/e2e/demo.mjs",
+    "test:e2e:live": "node tests/e2e/live.mjs"
   },
   "dependencies": {
     "@fontsource-variable/ibm-plex-sans": "^5.3.1",

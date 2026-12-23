@@ -43,7 +43,7 @@ export function ProfitBridge({ steps, fmt, tall, grow }: { steps: Step[]; fmt: F
     <ol className="grid gap-1 sm:gap-3" style={{ gridTemplateColumns: `repeat(${bars.length}, minmax(0, 1fr))` }}>
       {bars.map((b, i) => (
         <li key={b.key} className="flex min-w-0 flex-col">
-          <p className={cx("truncate text-end text-[13px] font-medium tabular-nums sm:text-start sm:text-base", b.kind === "result" && (b.value < 0 ? "text-neg" : "text-ink"))} dir="ltr"><span className="max-sm:hidden">{b.kind === "minus" ? "−" : ""}{fmt.money(b.value)}</span><span className="sm:hidden">{b.kind === "minus" ? "−" : ""}{fmt.compact(b.value)}</span></p>
+          <p className={cx("truncate text-[13px] font-medium tabular-nums sm:text-base", b.kind === "result" && (b.value < 0 ? "text-neg" : "text-ink"))}><span className="max-sm:hidden">{fmt.money(b.kind === "minus" ? -b.value : b.value)}</span><span className="sm:hidden">{fmt.compact(b.kind === "minus" ? -b.value : b.value)}</span></p>
           <div className={cx("relative my-2 border-b border-line2", tall ? "h-44 sm:h-60" : "h-36 sm:h-44")}>
             <div className={cx("absolute inset-x-0 rounded-[4px]", grow && "origin-bottom animate-[grow_0.5s_ease-out_both]")} style={{ bottom: `${y(b.lo)}%`, height: `max(${((b.hi - b.lo) / span) * 100}%, 2px)`, background: b.kind === "minus" ? "var(--c-bardown)" : b.kind === "total" ? "var(--c-ink)" : b.value < 0 ? "var(--c-neg)" : "var(--c-accent)", animationDelay: `${i * 90}ms` }} />
             {i < bars.length - 1 && <span aria-hidden className="absolute start-full w-1 border-t border-dashed border-line2 sm:w-3" style={{ bottom: `${y(b.end)}%` }} />}

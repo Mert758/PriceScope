@@ -30,7 +30,7 @@ export default function Landing() {
   return (
     <>
       <section className="mx-auto max-w-[1200px] px-5 pt-14 pb-16 lg:pt-20">
-        <div className="grid items-end gap-x-16 gap-y-7 lg:grid-cols-[1.35fr_1fr]"><h1 className="text-[2.6rem] leading-[1.06] tracking-[-0.028em] sm:text-6xl">{t("land.headline")}</h1><div><p className="mb-6 text-lg text-soft">{t("land.sub")}</p>{cta}</div></div>
+        <div className="grid items-end gap-x-16 gap-y-7 lg:grid-cols-[1.35fr_1fr]"><h1 className="text-[2.6rem] leading-[1.06] break-words max-[380px]:text-[2.1rem] tracking-[-0.028em] sm:text-6xl">{t("land.headline")}</h1><div><p className="mb-6 text-lg text-soft">{t("land.sub")}</p>{cta}</div></div>
         <figure className="mt-14 border-t border-line pt-8">
           <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[1.75fr_1fr]">
             <ProfitBridge tall grow steps={bridgeSteps(d.now, t)} fmt={fmt} />
@@ -41,7 +41,7 @@ export default function Landing() {
       </section>
 
       <section id="preview" className="scroll-mt-16 border-y border-line bg-bg">
-        <div className="mx-auto grid max-w-[1200px] gap-x-14 gap-y-8 px-5 py-20 lg:grid-cols-[1fr_1.6fr]">
+        <div className="mx-auto grid max-w-[1200px] gap-x-14 gap-y-8 px-5 py-20 lg:grid-cols-[1fr_1.6fr] [&>*]:min-w-0">
           <div><h2 className="text-3xl tracking-tight">{t("land.demoTitle")}</h2><p className="mt-3 max-w-prose text-soft">{t("land.demoBody")}</p>
             <ul className="mt-6 space-y-1">{ASK.map((k) => <li key={k}><button type="button" aria-pressed={ask === k} onClick={() => setAsk(k)} className={cx("w-full rounded-lg px-4 py-2.5 text-start transition-colors", ask === k ? "bg-surface font-medium shadow-[inset_0_0_0_1.5px_var(--c-accent)]" : "text-soft hover:bg-sunken")}>{t(`ai.q.${k}`)}</button></li>)}</ul>
             <div className="mt-6 ps-4"><ButtonLink kind="secondary" to="/demo">{t("land.demo")}</ButtonLink></div></div>
@@ -67,7 +67,7 @@ export default function Landing() {
 
       <section id="faq" className="scroll-mt-16 border-t border-line bg-bg"><div className="mx-auto grid max-w-[1200px] gap-x-14 gap-y-8 px-5 py-20 lg:grid-cols-[1fr_1.9fr]"><h2 className="text-3xl tracking-tight">{t("land.faqTitle")}</h2><div className="divide-y divide-line border-y border-line">{[1, 2, 3, 4, 5, 6].map((n) => <details key={n} className="group"><summary className="flex list-none items-center justify-between gap-4 py-4 text-lg font-medium [&::-webkit-details-marker]:hidden">{t(`land.q${n}`)}<ChevronDown size={19} aria-hidden className="shrink-0 text-muted transition-transform group-open:rotate-180" /></summary><p className="max-w-prose pb-5 text-soft">{t(`land.a${n}`)}</p></details>)}</div></div></section>
 
-      <section className="mx-auto max-w-[1200px] px-5 py-20"><p className="mb-7 max-w-2xl text-3xl leading-tight font-semibold tracking-tight text-balance">{t("land.closing")}</p>{cta}</section>
+      <section className="mx-auto max-w-[1200px] px-5 py-20"><p className="mb-7 max-w-2xl text-2xl leading-tight font-semibold tracking-tight text-balance break-words sm:text-3xl">{t("land.closing")}</p>{cta}</section>
     </>
   );
 }

@@ -42,8 +42,10 @@ end $$;
  * Everything the calculation engine needs, in one consistent read. Runs with the caller's rights.
  * Records older than the plan's history are folded into the opening balance, so cash stays correct.
  */
+-- Nested loops are off here and in import_records: directly after a large import the planner has no
+-- statistics, expects a handful of rows, and would otherwise compare every sale with every item.
 create function public.business_dataset(p_business uuid) returns jsonb
-language plpgsql stable set search_path = '' as $$
+language plpgsql stable set search_path = '' set enable_nestloop = off as $$
 declare biz public.businesses; cutoff date; carried numeric := 0; months int;
 begin
   select * into biz from public.businesses where id = p_business;
@@ -80,12 +82,20 @@ begin
 end $$;
 
 /*
+ * Tells the planner about a large import at once. This also discards query plans that pooled connections
+ * made while the tables were small; with those, deleting a large import would scan a whole table per sale.
+ */
+create function private.refresh_statistics() returns void
+language plpgsql security definer set search_path = '' as
+$$ begin analyze public.sales; analyze public.sale_items; analyze public.products; analyze public.customers; analyze public.expenses; end $$;
+
+/*
  * Saves reviewed rows in one transaction: all of them or none. Only adds; it never changes a recorded sale,
  * expense or invoice. Products, customers and suppliers are matched by name and created when missing.
  * Runs with the caller's rights, so row level security decides.
  */
 create function public.import_records(p_business uuid, p_kind text, p_source text, p_file text, p_rows jsonb) returns uuid
-language plpgsql set search_path = '' as $$
+language plpgsql set search_path = '' set enable_nestloop = off as $$
 declare batch uuid; n int := jsonb_array_length(p_rows);
 begin
   if auth.uid() is null then raise exception 'not_signed_in'; end if;
@@ -106,10 +116,12 @@ begin
       select distinct on (lower(product)) p_business, product, category, unit_price, coalesce(unit_cost, 0), batch from _i where product <> '' order by lower(product)
       on conflict do nothing;
     insert into public.customers (business_id, name, import_id)
-      select distinct on (lower(customer)) p_business, customer, batch from _s where customer is not null
-        and not exists (select 1 from public.customers c where c.business_id = p_business and lower(c.name) = lower(_s.customer));
+      select distinct on (lower(s.customer)) p_business, s.customer, batch
+      from _s s left join public.customers c on c.business_id = p_business and lower(c.name) = lower(s.customer)
+      where s.customer is not null and c.id is null order by lower(s.customer);
     insert into public.sales (id, business_id, sold_on, reference, customer_id, channel, status, import_id)
-      select id, p_business, sold_on, reference, (select c.id from public.customers c where c.business_id = p_business and lower(c.name) = lower(_s.customer) order by c.created_at limit 1), channel, status, batch from _s;
+      select s.id, p_business, s.sold_on, s.reference, c.id, s.channel, s.status, batch
+      from _s s left join (select distinct on (lower(name)) id, lower(name) as key from public.customers where business_id = p_business order by lower(name), created_at) c on c.key = lower(s.customer);
     insert into public.sale_items (business_id, sale_id, product_id, description, quantity, unit_price, unit_cost, discount)
       select p_business, i.sale_id, p.id, i.product, i.quantity, i.unit_price, coalesce(i.unit_cost, p.unit_cost, 0), i.discount
       from _i i left join public.products p on p.business_id = p_business and lower(p.name) = lower(i.product);
@@ -127,13 +139,15 @@ begin
       select distinct on (lower(trim(supplier))) p_business, trim(supplier) from jsonb_to_recordset(p_rows) as r(supplier text) where nullif(trim(supplier), '') is not null
       on conflict do nothing;
     insert into public.products (business_id, name, sku, category, price, unit_cost, supplier_id, import_id)
-      select p_business, trim(r.name), r.sku, r.category, r.price, coalesce(r.unit_cost, 0), (select s.id from public.suppliers s where s.business_id = p_business and lower(s.name) = lower(trim(r.supplier))), batch
-      from jsonb_to_recordset(p_rows) as r(name text, sku text, category text, price numeric, unit_cost numeric, supplier text);
+      select p_business, trim(r.name), r.sku, r.category, r.price, coalesce(r.unit_cost, 0), s.id, batch
+      from jsonb_to_recordset(p_rows) as r(name text, sku text, category text, price numeric, unit_cost numeric, supplier text)
+      left join public.suppliers s on s.business_id = p_business and lower(s.name) = lower(trim(r.supplier));
   elsif p_kind = 'customers' then
     insert into public.customers (business_id, name, email, phone, import_id)
       select p_business, trim(name), email, phone, batch from jsonb_to_recordset(p_rows) as r(name text, email text, phone text);
   else raise exception 'bad_kind';
   end if;
+  if n >= 1000 then perform private.refresh_statistics(); end if;
   return batch;
 end $$;
 
@@ -395,5 +409,6 @@ grant execute on function
   public.admin_overview(), public.admin_accounts(text, int), public.admin_set_subscription(uuid, text, text, timestamptz), public.admin_save_plan(text, int, jsonb, boolean),
   public.admin_inbox(), public.admin_set_issue(uuid, text), public.admin_set_contact(uuid, boolean), public.admin_save_announcement(uuid, text, text, text, boolean), public.admin_delete_announcement(uuid)
   to authenticated;
+grant execute on function private.refresh_statistics() to authenticated;
 grant execute on function public.contact_sales(text, text, text, text) to anon, authenticated;
 grant execute on function public.ai_begin(uuid, uuid), public.stripe_event_once(text), public.stripe_event_forget(text) to service_role;
