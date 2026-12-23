@@ -92,12 +92,14 @@ async function checkAccount(acc: Account, pr: Pricing, fx: Fx | null): Promise<R
           let price = Math.round(r.price * k * 100) / 100;
           if (pageCur !== myCur && fx) {
             const old = (last.get(p.id)?.c || {})[l.cid];
-            const same = !!prev && Number(prev.price) === r.price && prev.cur === pageCur && old > 0;
+            // no currency known for the old value yet (stored before conversion existed, or typed in): a conversion, not a price change
+            const first = old > 0 && !prev?.cur;
+            const same = old > 0 && !!prev && Number(prev.price) === r.price && prev.cur === pageCur;
             // the store's own price didn't move: small exchange-rate moves are ignored, bigger ones are recorded but never raise an alarm
             if (same && Math.abs(price - old) / old < 0.01) price = old;
             else {
               const n = notes_fx.get(p.id) || {};
-              n[l.cid] = { price: r.price, cur: pageCur, rate: k, asOf: fx.asOf, source: fx.source, ...(same ? { rateOnly: true } : {}) };
+              n[l.cid] = { price: r.price, cur: pageCur, rate: k, asOf: fx.asOf, source: fx.source, ...(same || first ? { rateOnly: true } : {}) };
               notes_fx.set(p.id, n);
             }
           }
