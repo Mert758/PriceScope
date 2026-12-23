@@ -230,7 +230,7 @@
         <div class="row"><button class="btn p" data-sec="pricing">${t('home.cta', {n: pr.trialDays})}</button><button class="btn" data-sec="features">${t('home.more')}</button></div>
         <p class="tiny mut" style="margin-top:12px">${t('home.note3', {n: pr.trialDays})}</p>
       </div>
-      <div class="pic"><img src="img/hero.jpg" alt="${t('img.hero')}"></div>
+      <div class="pic">${PS.isDark() ? `<canvas class="core" data-core aria-hidden="true"></canvas>` : `<img src="img/hero.jpg" alt="${t('img.hero')}">`}</div>
     </div></section>
 
     <section class="band"><div class="wrap split">
@@ -343,7 +343,7 @@
     </main>` + footer();
 
     const el = root();
-    bindCommon(el);
+    bindCommon(el); el.querySelectorAll('[data-core]').forEach(c => PS.hud.core(c));
     PS.bindRequestForm(el);
     el.querySelectorAll('[data-cyc]').forEach(b => b.addEventListener('click', () => { cycle = b.dataset.cyc; PS.ls.set('cycle', cycle); PS.render(); }));
     el.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => { pickedPlan = b.dataset.buy; PS.pickedPlan = true; PS.startupMode = false; PS.go('checkout'); }));

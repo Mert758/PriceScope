@@ -1,7 +1,7 @@
 /* PriceScope service worker: offline shell + phone price alarms (Web Push) */
-const CACHE = 'pricescope-v9';
-const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'i18n.js', 'i18n-v3.js', 'i18n-es.js', 'i18n-it.js', 'i18n-ru.js', 'i18n-ar.js', 'i18n-extra.js', 'i18n-v4.js', 'i18n-v5.js', 'i18n-v6.js', 'i18n-v7.js',
-  'core.js', 'api.js', 'site.js', 'stats.js', 'app.js', 'app-plus.js', 'admin.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'pricescope-v10';
+const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'i18n.js', 'i18n-v3.js', 'i18n-es.js', 'i18n-it.js', 'i18n-ru.js', 'i18n-ar.js', 'i18n-extra.js', 'i18n-v4.js', 'i18n-v5.js', 'i18n-v6.js', 'i18n-v7.js', 'i18n-v8.js',
+  'core.js', 'api.js', 'site.js', 'stats.js', 'app.js', 'app-plus.js', 'core-hud.js', 'hud.js', 'hud.css', 'admin.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

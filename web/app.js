@@ -81,7 +81,13 @@
     PS.toast('🔔 ' + ntfText(n));
   };
 
+  /* dark mode's command centre follows what really happens (hud.js) */
+  const emit = (k, d) => { try{ PS.onAgent?.(k, d); }catch(e){ console.error(e); } };
   const runCheck = async () => {
+    emit('check');
+    try{ const r = await doCheck(); emit('checked', r); return r; }catch(x){ emit('checkfail', x); throw x; }
+  };
+  const doCheck = async () => {
     if (PS.api.checkNow){ // live: the server reads the competitor pages
       const r = await PS.api.checkNow();
       ws = await PS.api.loadWs(acc);
@@ -122,13 +128,13 @@
       <div class="nav">
         <label class="gsearch"><span class="sr">${t('x.search')}</span><input id="gq" type="search" placeholder="${t('x.search')}" autocomplete="off"><div id="gres" class="gres" hidden></div></label>
         <span class="small orgname">${esc(acc.company)} · <span class="tag">${t('plan.'+acc.plan)}</span>${acc.role && acc.role !== 'owner' ? ` <span class="tag">${t('x.role.' + acc.role)}</span>` : ''}</span>
-        ${PS.tools()}
+        ${PS.hud.top()}${PS.tools()}
         <button class="ico" id="tutBtn" aria-label="${t('tut.again')}" title="${t('tut.again')}">?</button>
         ${PS.api.isAdmin() ? `<button class="btn sm p" id="toAdmin">${PS.icon.gear.replace('<svg', '<svg width="16" height="16"')} ${t('app.adminPage')}</button>` : ''}
         <button class="btn sm" id="logout">${t('app.logout')}</button>
       </div></div></header>
     <div class="shell">
-      <nav class="side" aria-label="app">${TABS.map(([k, ic]) => `<button data-tab="${k}" class="${tab===k?'on':''}">${PS.icon[ic]}<span>${t('tab.'+k)}${(k==='smart' && !can('smart')) || (k==='reports' && !can('reports')) || (k==='startup' && !can('startup')) || (k==='stores' && !can('stores')) ? ' ' + PS.icon.lock.replace('<svg','<svg width="14" height="14" style="vertical-align:-2px;color:var(--mut)"') : ''}${k==='alerts' && unread() ? ` <span class="tag r">${unread()}</span>` : ''}</span></button>`).join('')}
+      <nav class="side" aria-label="app">${PS.hud.tabs(TABS).map(([k, ic]) => `<button data-tab="${k}" class="${tab===k?'on':''}">${PS.icon[ic]}<span>${PS.hud.label(k)}${(k==='smart' && !can('smart')) || (k==='reports' && !can('reports')) || (k==='startup' && !can('startup')) || (k==='stores' && !can('stores')) ? ' ' + PS.icon.lock.replace('<svg','<svg width="14" height="14" style="vertical-align:-2px;color:var(--mut)"') : ''}${k==='alerts' && unread() ? ` <span class="tag r">${unread()}</span>` : ''}</span></button>`).join('')}
         <div class="sp" style="flex:1"></div>
         <div class="sp tiny mut" style="padding:8px 12px">${t('app.storage.'+PS.api.mode())}</div>
       </nav>
@@ -497,11 +503,12 @@ Goal / notes: ${f.goal || '-'}`;
     notify({ type: 'mine', prod: p.name, from: p.me, to: price });
     p.me = price;
     p.hist.push({ t: Date.now(), me: price, c: Object.fromEntries(prices(p).map(l => [l.cid, l.price])) });
-    await save();
+    return save();
   };
 
   /* ---------- draw + bind ---------- */
   const draw = () => {
+    if (!V[tab] || !PS.hud.tabs(TABS).some(x => x[0] === tab)) tab = 'dash';   // some pages exist in dark mode only
     PS.ls.set('tab', tab);
     const keepAgent = document.getElementById('agentBox')?.firstChild;
     root().innerHTML = shell(V[tab] ? V[tab]() : V.dash());
@@ -750,6 +757,7 @@ Rules you must follow: never invent a price, date or source. Never say a website
 ${PS.api.live ? 'Prices are read from the competitor pages the company entered, or typed in by hand.' : 'THIS IS TEST MODE: price changes are simulated. Say so whenever you talk about prices.'}`;
 
   const renderAgent = () => {
+    emit('chat');
     const box = document.getElementById('agentBox'); if (!box) return;
     if (!agentOpen){ box.innerHTML = ''; return; }
     box.innerHTML = `<div class="card agent" role="dialog" aria-label="${t('ai.title')}"><header>${PS.icon.bot.replace('<svg', '<svg width="22" height="22"')}<strong>${t('ai.title')}</strong><button id="agClose" aria-label="${t('close')}">×</button></header>
@@ -769,20 +777,23 @@ ${PS.api.live ? 'Prices are read from the competitor pages the company entered, 
 
   const ask = async q => {
     chat.push({ k: 'u', text: q }); busy = true;
-    const ans = { k: 'a', text: t('ai.thinking') }; chat.push(ans); renderAgent();
+    const ans = { k: 'a', text: t('ai.thinking') }; chat.push(ans); emit('received', q); renderAgent();
     const setAns = txt => { ans.text = txt; const els = document.querySelectorAll('#msgs .msg.a'); const last = els[els.length - 1]; if (last) last.textContent = txt; else renderAgent(); const m = document.getElementById('msgs'); if (m) m.scrollTop = m.scrollHeight; };
     const s = await PS.getSample();
-    if (!s || !can('ai')){ setAns(offline(q)); busy = false; renderAgent(); return; }
+    if (!s || !can('ai')){ setAns(offline(q)); busy = false; emit('offline'); renderAgent(); return; }
     const hist = chat.filter(m => m.k !== 't' && m !== ans).map(m => ({ role: m.k === 'u' ? 'user' : 'assistant', content: m.text }));
     hist[0] = { role: 'user', content: sys() + '\n\nUser: ' + hist[0].content };
     // ensure alternation
     const msgs = []; hist.forEach(m => { if (msgs.length && msgs[msgs.length - 1].role === m.role) msgs[msgs.length - 1].content += '\n' + m.content; else msgs.push({ ...m }); });
     try{
       abort = new AbortController();
-      const toolList = tools().filter(x => canEdit() || !['propose_price_change', 'add_competitor', 'run_price_check'].includes(x.name)).map(tl => ({ ...tl, execute: async inp => { chat.splice(chat.indexOf(ans), 0, { k: 't', text: '⚙ ' + t('ai.tool') + ': ' + tl.name }); renderAgent(); return await tl.execute(inp || {}); } }));
+      const toolList = tools().filter(x => canEdit() || !['propose_price_change', 'add_competitor', 'run_price_check'].includes(x.name)).map(tl => ({ ...tl, execute: async inp => { chat.splice(chat.indexOf(ans), 0, { k: 't', text: '⚙ ' + t('ai.tool') + ': ' + tl.name }); renderAgent(); emit('tool', tl.name);
+        try{ const r = await tl.execute(inp || {}); emit('tooldone', tl.name); return r; }catch(x){ emit('toolfail', tl.name); throw x; } } }));
+      emit('sent');
       const r = await s(msgs, { tools: toolList, signal: abort.signal, cache: false, onText: x => setAns(x.text || t('ai.thinking')) });
-      setAns(r.text || '…');
+      setAns(r.text || '…'); emit('done');
     }catch(x){
+      emit('error');
       setAns(x?.name === 'AbortError' ? '…' : aiErr(x));
     }
     busy = false; renderAgent();
@@ -898,6 +909,6 @@ ${PS.api.live ? 'Prices are read from the competitor pages the company entered, 
   };
 
   /* shared with app-plus.js */
-  PS.app = { V, prices, lowest, highest, position, posTag, compName, planOf, can, planWith, locked, save, canEdit, isBoss, okUrl, fold, notify, socInsight, productPicker, curProd, ntfText, aiErr, exportCsv, runCheck, rebind: el => bindRows(el),
+  PS.app = { V, prices, lowest, highest, position, posTag, compName, planOf, can, planWith, locked, save, canEdit, isBoss, okUrl, fold, notify, socInsight, productPicker, curProd, ntfText, aiErr, exportCsv, runCheck, rebind: el => bindRows(el), setMyPrice, gmSetup, showCheck, ask: q => ask(q), get chat(){ return chat; }, get busy(){ return busy; },
     draw: () => draw(), get ws(){ return ws; }, get acc(){ return acc; }, set acc(v){ acc = v; }, get tab(){ return tab; }, set tab(v){ tab = v; }, get pid(){ return selPid; }, set pid(v){ selPid = v; } };
 }

@@ -72,6 +72,8 @@
     </div>`;
   };
 
+  A.ui = { feed, table, kpi, link, clink, pctCell, rangePick, stTag, st, openComp: id => { cid = id; A.tab = 'competitors'; A.draw(); window.scrollTo?.(0, 0); } };
+
   /* ---------- products ---------- */
   const uniq = k => [...new Set(A.ws.products.map(p => p[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, PS.locale()));
   const prodRows = () => {

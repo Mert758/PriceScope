@@ -169,17 +169,21 @@ window.PS = window.PS || {};
     if (th) document.documentElement.dataset.psTheme = th;
     // set inline too, so a host page that forces a colour scheme can't keep the old one
     document.documentElement.style.colorScheme = th || 'light dark';
+    document.documentElement.classList.toggle('hud', PS.isDark());   // dark mode = command-centre look (hud.css, hud.js)
   };
   PS.isDark = () => {
     const th = document.documentElement.dataset.psTheme;
     if (th === 'dark') return true; if (th === 'light') return false;
     return matchMedia('(prefers-color-scheme: dark)').matches;
   };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!ls.get('theme')){ PS.applyTheme(); PS.render(); } });
   PS.toggleTheme = () => {
     const next = PS.isDark() ? 'light' : 'dark';
     ls.set('theme', next); PS.applyTheme();
     PS.render();
   };
+
+  PS.applyTheme();
 
   /* ---------- language (8 languages with flags) ---------- */
   const F = (inner, vb = '0 0 30 20') => `<svg class="flag" viewBox="${vb}" preserveAspectRatio="none" aria-hidden="true">${inner}</svg>`;

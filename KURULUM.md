@@ -259,6 +259,11 @@ Sonra `main` dalına gönderin; site otomatik yayınlanır.
 - **İndirim kodları, duyuru, sistem durumu:** Admin panelinde yeni sekmeler. Kodlar yalnızca aylık ödemede geçerlidir.
 - **API:** API özelliği olan paketlerde Ayarlar sayfasından anahtar alınır (dakikada en çok 60 istek).
 
+
+## 20. Karanlık mod: komuta merkezi
+
+Karanlık modda program, holografik çekirdekli bir komuta merkezi olarak açılır (Komuta Merkezi, Yapay Zekâ Asistanı, Piyasa Haritası, Karar Merkezi). Açık mod değişmez. Dosyalar: `web/hud.css`, `web/hud.js`, `web/core-hud.js`, `web/i18n-v8.js`. Ekrandaki her sayı ve adım gerçek veridir; yapay zekâ için müşterinin kendi Gemini anahtarı gerekir.
+
 ### Testler
 
 ```bash
