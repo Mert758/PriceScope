@@ -131,6 +131,7 @@
   const planFeatures = p => [
     [t('pf.products', {n: PS.num(p.products)}), true],
     [p.competitors >= 999 ? t('pf.compUnl') : t('pf.comp', {n: p.competitors}), true],
+    [t('x.pf.team', {n: PS.teamLimit(p)}), true],
     [t('pf.freq.'+p.freq), true],
     [t('pf.compare'), true],
     [t('pf.alerts'), true],
@@ -380,7 +381,7 @@
 
   /* ---------------- CHECKOUT (buy = sign up + start the free trial) ---------------- */
   const errText = code => t({ exists: 'err.exists', login: 'err.login', suspended: 'err.suspended', pass: 'err.pass', confirm: 'err.confirm',
-    payments_not_configured: 'err.payNotReady', already_subscribed: 'err.already', capacity_full: 'err.capacity', too_many: 'err.tooMany', startup_invalid: 'co.stErrDate', transfer_off: 'err.transferOff', notadmin: 'err.notAdmin', paddle_load: 'pd.load', paddle: 'pd.load', email: 'err.email', fill: 'err.fill', network: 'err.network' }[code] || 'err.try');
+    payments_not_configured: 'err.payNotReady', already_subscribed: 'err.already', capacity_full: 'err.capacity', too_many: 'err.tooMany', startup_invalid: 'co.stErrDate', transfer_off: 'err.transferOff', notadmin: 'err.notAdmin', paddle_load: 'pd.load', paddle: 'pd.load', email: 'err.email', fill: 'err.fill', network: 'err.network', code_invalid: 'x.e.code_invalid', code_monthly: 'x.e.code_monthly', live_only: 'x.e.live_only', invite_invalid: 'x.e.invite_invalid', invite_other_email: 'x.e.invite_other_email', has_subscription: 'x.e.has_subscription', already_member: 'x.e.already_member', subscription_required: 'x.e.subscription_required' }[code] || 'err.try');
 
   const COUNTRIES = ['TR','AZ','DE','NL','GB','US','FR','ES','IT','AT','BE','CH','SE','RU','AE','SA','QA','KZ','UZ','CA','AU','OTHER'];
   const cName = c => c === 'OTHER' ? t('pay.other') : (() => { try{ return new Intl.DisplayNames([PS.locale()], { type: 'region' }).of(c); }catch{ return c; } })();
@@ -485,6 +486,7 @@
         <div class="card" style="position:sticky;top:80px">
           <h3>${t('co.summary')}</h3>
           <div id="coSum"></div>
+          ${stNew || stApp ? '' : `<label for="coCode">${t('x.code')} <span class="mut" style="font-weight:400">(${t('co.optional')})</span></label><div class="row" style="flex-wrap:nowrap;gap:8px"><input id="coCode" name="code" maxlength="30" autocomplete="off" style="text-transform:uppercase"><button class="btn sm" type="button" id="coApply">${t('bill.apply')}</button></div><div class="tiny" id="coCodeMsg" role="status"></div>`}
           ${methodPick(pay, curMethod(pay))}
           <div class="notice ${live ? '' : 'w'} small">${live ? t('co.payLive') : t('co.payTest')}</div>
           <button class="btn p" style="width:100%" type="submit" id="coPay">${live ? (usedTrial ? t('co.payNow') : t('co.pay')) : t('co.toPay')} →</button>
@@ -508,6 +510,13 @@
     el.querySelector('#toLogin')?.addEventListener('click', () => PS.go('login'));
     el.querySelector('#coOut')?.addEventListener('click', async () => { await PS.api.logout(); PS.render(); });
     sum();
+    /* discount code: checked by the server now, and again when the subscription is made */
+    const checkCode = async () => {
+      const inp = el.querySelector('#coCode'), msg = el.querySelector('#coCodeMsg'), v = inp?.value.trim(); if (!v){ if (msg) msg.textContent = ''; return true; }
+      if (cycle !== 'monthly'){ msg.textContent = t('x.e.code_monthly'); msg.className = 'tiny up'; return false; }
+      const c = await PS.api.checkCode(v).catch(() => null);
+      msg.textContent = c ? t('x.codeOk', { p: PS.num(c.pct, c.pct % 1 ? 1 : 0), m: c.months }) : t('x.e.code_invalid'); msg.className = 'tiny ' + (c ? 'down' : 'up'); return !!c; };
+    el.querySelector('#coApply')?.addEventListener('click', checkCode);
     el.querySelector('#coForm').addEventListener('submit', async e => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
@@ -532,6 +541,7 @@
         if (!f.terms) return err.textContent = t('err.terms');
       }
       if (!cont && PS.api.capacityOk && !(await PS.api.capacityOk().catch(() => true))) return err.textContent = t('err.capacity');
+      if (!(await checkCode())) return el.querySelector('#coCode').focus();
       const btn = el.querySelector('#coPay'); btn.disabled = true; btn.textContent = t('co.processing');
       const reset = () => { btn.disabled = false; btn.textContent = (live ? (usedTrial ? t('co.payNow') : t('co.pay')) : t('co.toPay')) + ' →'; };
       try{
@@ -545,9 +555,9 @@
             return;
           }
         }
-        PS.ls.set('country', f.country || ''); PS.ls.set('pendingPlan', { plan: f.plan, cycle, country: f.country || '' });
+        PS.ls.set('country', f.country || ''); PS.ls.set('pendingPlan', { plan: f.plan, cycle, country: f.country || '', code: (f.code || '').trim() });
         if (!live) return PS.go('pay'); // test mode: our own payment page (no real charge)
-        const r = await PS.api.startTrial(f.plan, cycle, { method, country: f.country || '' });
+        const r = await PS.api.startTrial(f.plan, cycle, { method, country: f.country || '', code: (f.code || '').trim() });
         if (r.redirect) return; // going to Stripe's secure payment page
         if (r.paddle){ if (r.completed){ PS.toast(t('co.done')); return PS.go('welcome'); } reset(); return err.textContent = t('pd.closed'); }
         if (r.transfer && r.pending) return PS.go('transfer');
@@ -573,7 +583,7 @@
     const usedTrial = !!me.trialEnds;
     const trial = !usedTrial && pr.trialDays > 0;
     const stOn = !!(me.startup && ['pending', 'approved'].includes(me.startup.status));
-    const P = pr.plans.find(p => p.id === planId) || pr.plans[0], due = PS.accountPrice(pr, { ...me, country: pend.country ?? me.country }, P, cyc);
+    const P = pr.plans.find(p => p.id === planId) || pr.plans[0], due = PS.accountPrice(pr, { ...me, country: pend.country ?? me.country, code: pend.code }, P, cyc);
     const method = curMethod(pay);
     const payee = pay.payee ? t('pay.payeeName', {n: esc(pay.payee)}) : t('pay.payee');
     if (method === 'transfer'){
@@ -589,7 +599,7 @@
       el.querySelector('#pyBack').addEventListener('click', () => PS.go('checkout'));
       el.querySelector('#pyT').addEventListener('click', async e => {
         const b = e.currentTarget; b.disabled = true;
-        try{ const r = await PS.api.startTrial(planId, cyc, { method: 'transfer', country: pend.country ?? me.country }); PS.ls.del('pendingPlan'); PS.go(r.pending ? 'transfer' : 'welcome'); }
+        try{ const r = await PS.api.startTrial(planId, cyc, { method: 'transfer', country: pend.country ?? me.country, code: pend.code }); PS.ls.del('pendingPlan'); PS.go(r.pending ? 'transfer' : 'welcome'); }
         catch(x){ el.querySelector('#pyErr').textContent = errText(x.code); b.disabled = false; }
       });
       return;
@@ -644,7 +654,7 @@
       const btn = el.querySelector('#pyBtn'); btn.disabled = true; btn.textContent = t('co.processing');
       try{
         await new Promise(r => setTimeout(r, 900));
-        await PS.api.startTrial(planId, cyc, { method: 'card', country: pend.country ?? me.country });
+        await PS.api.startTrial(planId, cyc, { method: 'card', country: pend.country ?? me.country, code: pend.code });
         PS.ls.del('pendingPlan');
         PS.toast(t(trial ? 'co.done' : 'pay.done'));
         PS.go('welcome');
@@ -683,11 +693,17 @@
           <p class="tiny mut" style="margin:2px 0 0 28px">${t('li.rememberP')}</p>
           <div class="err" id="liErr" role="alert"></div>
           <button class="btn p" style="width:100%;margin-top:8px" type="submit">${t('nav.login')}</button>
+          <p class="small" style="margin:12px 0 0"><button class="lnk" type="button" id="liForgot">${t('x.forgot')}</button></p>
         </form>
         <p class="small" style="margin:18px 0 0">${t('li.no')} <button class="btn sm" data-sec="pricing">${t('nav.start')}</button></p>
       </div></main>` + footer();
     const el = root();
     bindCommon(el);
+    el.querySelector('#liForgot').addEventListener('click', async () => {
+      const r = await PS.modal(`<form><h3>${t('x.forgot')}</h3><p class="small mut">${t('x.forgotP')}</p><label for="fgE">${t('co.email')}</label><input id="fgE" name="email" type="email" required value="${esc(/@/.test(el.querySelector('#liEmail').value) ? el.querySelector('#liEmail').value : '')}">
+        <div class="row" style="margin-top:14px"><button class="btn p" type="submit">${t('x.send')}</button><button class="btn" type="button" data-cancel>${t('cancel')}</button></div></form>`);
+      if (!r) return;
+      try{ await PS.api.resetRequest(r.email.trim()); PS.modal(`<h3>${t('x.forgot')}</h3><p>${t('x.forgotSent')}</p><button class="btn p" data-cancel>${t('ok')}</button>`); }catch(x){ PS.toast(errText(x.code)); } });
     el.querySelector('#liForm').addEventListener('submit', async e => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
@@ -701,6 +717,41 @@
       try{ const a = await PS.api.login(f.email, f.password); PS.saveCred(String(f.email).trim(), f.password, rem); afterLogin(a); }
       catch(x){ err.textContent = errText(x.code); }
     });
+  };
+
+  /* ---------------- NEW PASSWORD: opened from the "reset password" e-mail ---------------- */
+  PS.views.reset = async () => {
+    await PS.loadContact();
+    if (!PS.recovery || !PS.api.signedIn()) return PS.go('login');
+    root().innerHTML = header() + `<main class="narrow"><form class="card" id="rsForm" novalidate><h1 style="font-size:30px">${t('x.newPw')}</h1>
+      <label for="rsP">${t('adm.newPw')}</label><input id="rsP" name="pw" type="password" minlength="8" autocomplete="new-password" required>
+      <div class="err" role="alert"></div><button class="btn p" type="submit">${t('save')}</button></form></main>` + footer();
+    const el = root(); bindCommon(el);
+    el.querySelector('#rsForm').addEventListener('submit', async e => { e.preventDefault(); const er = el.querySelector('.err'); er.textContent = '';
+      if (e.target.pw.value.length < 8) return er.textContent = t('err.pass8');
+      try{ await PS.api.resetPassword(e.target.pw.value); PS.toast(t('saved')); afterLogin(await PS.api.me()); }catch(x){ er.textContent = errText(x.code); } });
+  };
+
+  /* ---------------- JOIN: an invitation link to an organisation (#join=TOKEN) ---------------- */
+  PS.views.join = async () => {
+    const tok = decodeURIComponent((location.hash.split('=')[1] || '').trim());
+    await PS.loadContact();
+    const [i, me] = await Promise.all([PS.api.inviteInfo(tok).catch(() => null), PS.api.signedIn() ? PS.api.me().catch(() => null) : null]);
+    root().innerHTML = header() + `<main class="narrow"><div class="card">${!i ? `<h1 style="font-size:30px">${t('x.j.h')}</h1><p>${t('x.e.invite_invalid')}</p>` : `<h1 style="font-size:30px">${t('x.j.h')}</h1>
+      <p>${t('x.j.p', { c: `<strong>${esc(i.company)}</strong>`, r: `<strong>${t('x.role.' + i.role)}</strong>` })}</p><p class="small mut">${esc(i.email)}</p>
+      ${me ? (me.myEmail === i.email ? `<button class="btn p" id="jOk">${t('x.j.ok')}</button>` : `<div class="notice w">${t('x.e.invite_other_email')}</div><button class="btn" id="jOut">${t('app.logout')}</button>`)
+        : `<form id="jForm" novalidate><label for="jN">${t('co.name')} <span class="mut" style="font-weight:400">(${t('x.j.newOnly')})</span></label><input id="jN" name="name" maxlength="120" autocomplete="name"><label for="jP">${t('co.pass')}</label><input id="jP" name="password" type="password" minlength="8" autocomplete="new-password" required>
+          <p class="tiny mut">${t('x.j.terms', { terms: `<a href="terms.html" target="_blank">${t('foot.terms')}</a>`, privacy: `<a href="privacy.html" target="_blank">${t('foot.privacy')}</a>` })}</p>
+          <div class="row"><button class="btn p" type="submit" data-k="new">${t('x.j.new')}</button><button class="btn" type="submit" data-k="old">${t('x.j.old')}</button></div></form>`}<div class="err" id="jErr" role="alert"></div>`}</div></main>` + footer();
+    const el = root(), er = el.querySelector('#jErr'); bindCommon(el);
+    const accept = async () => { await PS.api.acceptInvite(tok); PS.ls.del('tab'); PS.toast(t('x.j.done')); PS.go('app'); };
+    el.querySelector('#jOk')?.addEventListener('click', () => accept().catch(x => er.textContent = errText(x.code)));
+    el.querySelector('#jOut')?.addEventListener('click', async () => { await PS.api.logout(); PS.render(); });
+    el.querySelector('#jForm')?.addEventListener('submit', async e => { e.preventDefault(); er.textContent = '';
+      const neu = e.submitter?.dataset.k !== 'old', f = Object.fromEntries(new FormData(e.target));
+      if (neu && !f.name.trim()) return er.textContent = t('err.fill'); if (f.password.length < 8) return er.textContent = t('err.pass8');
+      try{ neu ? await PS.api.signup({ email: i.email, password: f.password, name: f.name, company: i.company, sector: 's1', plan: 'basic', cycle: 'monthly' }) : await PS.api.login(i.email, f.password); await accept(); }
+      catch(x){ er.textContent = errText(x.code); } });
   };
 
   /* ---------------- WELCOME: the "downloader" after purchase ---------------- */

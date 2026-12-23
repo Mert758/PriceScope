@@ -25,3 +25,6 @@ verify_jwt = false   # Paddle signs its requests instead
 
 [functions.signup]
 verify_jwt = false   # public sign-up; limited per internet address
+
+[functions.api]
+verify_jwt = false   # customers' API keys are checked inside the function

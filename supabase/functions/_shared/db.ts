@@ -64,3 +64,9 @@ export async function getAccount(id: string): Promise<Account | null> {
   const { data } = await admin.from("accounts").select("*").eq("id", id).maybeSingle();
   return (data as Account) ?? null;
 }
+
+/** The account a signed-in user works in: their own, or the organisation they were invited to. */
+export async function orgOf(userId: string): Promise<{ id: string; role: "owner" | "admin" | "analyst" | "viewer" }> {
+  const { data } = await admin.from("org_members").select("account_id,role").eq("user_id", userId).maybeSingle();
+  return data ? { id: data.account_id as string, role: data.role as "admin" | "analyst" | "viewer" } : { id: userId, role: "owner" };
+}

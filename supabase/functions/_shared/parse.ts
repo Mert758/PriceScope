@@ -173,3 +173,51 @@ export function extractSocial(html: string): Social {
   if (sm) { const v = kNum(sm[1]); if (v != null && v > 0 && v < 1e9) out.sold = v; }
   return out;
 }
+
+const productNodes = (html: string): J[] => {
+  const re = /<script[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi;
+  const nodes: J[] = [];
+  for (const m of html.matchAll(re)) { try { walk(JSON.parse(m[1].trim()), nodes); } catch { /* skip */ } }
+  return nodes.filter((n) => isType(n, "product") || isType(n, "productgroup"));
+};
+
+/** Can the product be bought? Only what the page itself states; null when it doesn't say. */
+export function extractAvailability(html: string): "in" | "out" | null {
+  const vals: string[] = [];
+  const offers = (o: unknown): void => {
+    if (Array.isArray(o)) return o.forEach(offers);
+    if (!o || typeof o !== "object") return;
+    const r = o as J;
+    if (typeof r.availability === "string") vals.push(r.availability);
+    if (r.offers) offers(r.offers);
+  };
+  const p = productNodes(html)[0];
+  if (p) offers(p.offers);
+  if (!vals.length) {
+    const meta = (html.match(/<(?:meta|link)\b[^>]*>/gi) || []).find((x) => /product:availability|og:availability|itemprop\s*=\s*["']?availability/i.test(x));
+    const v = meta && (attr(meta, "content") || attr(meta, "href"));
+    if (v) vals.push(v);
+  }
+  if (!vals.length) return null;
+  const out = (v: string) => /out.?of.?stock|sold.?out|discontinued|\boos\b/i.test(v);
+  return vals.every(out) ? "out" : "in";
+}
+
+/** What identifies the product on the page: used to refuse comparing two different products. */
+export type Ident = { gtin?: string; mpn?: string; brand?: string; name?: string };
+export const cleanGtin = (v: unknown): string => {
+  const d = String(v ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  return d.length >= 7 && d.length <= 14 ? d : "";
+};
+export function extractIdent(html: string): Ident {
+  const p = productNodes(html)[0], out: Ident = {};
+  if (!p) return out;
+  const offer = (Array.isArray(p.offers) ? p.offers[0] : p.offers) as J | undefined;
+  for (const o of [p, offer]) for (const k of ["gtin13", "gtin", "gtin14", "gtin12", "gtin8", "ean", "barcode"]) if (!out.gtin && o && cleanGtin(o[k])) out.gtin = cleanGtin(o[k]);
+  const b = p.brand as J | string | undefined;
+  const brand = typeof b === "string" ? b : b && typeof b === "object" ? String(b.name || "") : "";
+  if (brand) out.brand = brand.slice(0, 80);
+  if (p.mpn) out.mpn = String(p.mpn).slice(0, 60);
+  if (p.name) out.name = decode(String(p.name)).slice(0, 160);
+  return out;
+}

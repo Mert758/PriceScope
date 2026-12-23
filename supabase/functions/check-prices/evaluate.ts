@@ -11,8 +11,8 @@ export function evaluate(p: Product, compName: (cid: string) => string, oldC: Re
     if (from === to) continue;
     const pct = from ? ((to - from) / from) * 100 : null;
     const change: Change = { pid: p.id, prod: p.name, cid, comp: compName(cid), from, to, pct };
-    // general rules: any change, or a drop of at least dropPct %
-    const ruleHit = from != null && (rules.anyChange || (pct != null && pct <= -(rules.dropPct ?? 3)));
+    // general rules: any change, a drop of at least dropPct %, or a rise of at least risePct % (0 = off)
+    const ruleHit = from != null && (rules.anyChange || (pct != null && (pct <= -(rules.dropPct ?? 3) || (!!rules.risePct && pct >= rules.risePct))));
     // the product's own alarm
     const a = p.alarm;
     let alarm: Alert | null = null;
@@ -27,4 +27,12 @@ export function evaluate(p: Product, compName: (cid: string) => string, oldC: Re
     else if (ruleHit) out.push({ kind: "change", push: rules.push !== false, reason: "move", change });
   }
   return out;
+}
+
+export const average = (c: Record<string, number>) => { const v = Object.values(c).filter((x) => x > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+
+/** Did my price just become more expensive than the market average? (only the moment it crosses, not every check) */
+export function crossedAverage(me: number, oldC: Record<string, number>, newC: Record<string, number>): number | null {
+  const a = average(oldC), b = average(newC);
+  return a != null && b != null && me > 0 && me <= a && me > b ? Math.round(b * 100) / 100 : null;
 }

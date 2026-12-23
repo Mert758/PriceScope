@@ -2,7 +2,7 @@
 // Prices always come from the admin panel's settings, never from the browser.
 // Without STRIPE_SECRET_KEY it runs in test mode: the trial starts without a card.
 import { json, preflight } from "../_shared/http.ts";
-import { accountPrice, admin, getAccount, getPricing, planOf, userFrom } from "../_shared/db.ts";
+import { accountPrice, admin, getAccount, getPricing, orgOf, planOf, userFrom } from "../_shared/db.ts";
 import { launchCoupon, priceObject, stripe, stripeCurrency } from "../_shared/stripe.ts";
 import { paddleApi, paddleDiscount, paddleOn, paddleSecret, paddleSetup, paymentSettings, type PaddlePublic } from "../_shared/paddle.ts";
 
@@ -132,7 +132,10 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
-    const acc = await getAccount(user.id);
+    // the organisation's subscription: only its owner and its admins may change it
+    const org = await orgOf(user.id);
+    if (org.role !== "owner" && org.role !== "admin") return json({ error: "not_allowed" }, 403);
+    const acc = await getAccount(org.id);
     if (!acc) return json({ error: "no_account" }, 404);
     if (acc.status === "suspended") return json({ error: "suspended" }, 403);
     const body = await req.json().catch(() => ({}));
@@ -183,6 +186,17 @@ Deno.serve(async (req) => {
         }
       }
       if (cycle !== "monthly") launch = null;
+      // a discount code (made in the admin panel) replaces the launch offer; monthly plans only, not with the startup price
+      let codeUsed = "";
+      if (body.code) {
+        if (cycle !== "monthly" || (acc.startup && acc.startup.status !== "rejected")) return json({ error: "code_monthly" }, 400);
+        const { data: d } = await admin.rpc("redeem_code", { c: String(body.code).slice(0, 40), aid: acc.id });
+        if (!d) return json({ error: "code_invalid" }, 400);
+        const start = Date.now() + trialDays * DAY;
+        codeUsed = d.code;
+        launch = { pct: Number(d.pct), months: Number(d.months), until: new Date(start + Number(d.months) * 30 * DAY - DAY).toISOString() };
+        await admin.from("accounts").update({ launch: { ...launch, code: codeUsed } }).eq("id", acc.id);
+      }
 
       // bank transfer (if the admin turned it on): the trial starts, the admin confirms the money later
       if (body.method === "transfer") {
@@ -208,7 +222,12 @@ Deno.serve(async (req) => {
         const stOk = !!(acc.startup && acc.startup.status !== "rejected" && plan.id === (pr.startup?.plan || "pro") && cycle === "monthly" && pr.startup?.enabled !== false);
         const C = pr.country;
         const ctOk = !!(C && C.enabled !== false && Number(C.pct) > 0 && acc.country && acc.country.toUpperCase() === String(C.code || "TR").toUpperCase());
-        const pick = paddleDiscount(pub, { startup: stOk, launch: !!launch, country: ctOk });
+        let codeDiscount = "";
+        if (codeUsed && launch) {
+          try { codeDiscount = (await paddleApi(await paddleSecret(), "POST", "/discounts", { amount: String(launch.pct), description: `Code ${codeUsed}`, type: "percentage", recur: true, maximum_recurring_intervals: launch.months, usage_limit: 1, enabled_for_checkout: false })).id; }
+          catch (e) { return json({ error: "paddle", detail: String((e as Error).message || e) }, 502); }
+        }
+        const pick = codeDiscount ? { kind: "launch", id: codeDiscount } : paddleDiscount(pub, { startup: stOk, launch: !!launch, country: ctOk });
         const base = pick.kind === "startup" ? Number(pr.startup!.monthly) : (cycle === "yearly" ? (plan.yearly ?? plan.monthly * 12) : plan.monthly);
         const pAmount = pick.kind === "country" ? Math.round(base * (100 - Number(C!.pct))) / 100 : base;
         if (launch && pick.kind !== "launch") { launch = null; await admin.from("accounts").update({ launch: null }).eq("id", acc.id); }

@@ -45,6 +45,7 @@ window.PS = window.PS || {};
     return list;
   };
   const accounts = async () => settle((await store.get('accounts'))?.list || []);
+  const members = async () => (await store.get('members'))?.list || [], invites = async () => (await store.get('invites'))?.list || [];
   const saveAccounts = list => store.set('accounts', { list });
   const payments = async () => (await store.get('payments'))?.list || [];
   const addPayment = async p => { const l = await payments(); l.unshift({ id: PS.uid('p'), ts: Date.now(), ...p }); await store.set('payments', { list: l.slice(0, 400) }); };
@@ -127,6 +128,13 @@ window.PS = window.PS || {};
         const start = !a.trialEnds && pr.trialDays > 0 ? now + pr.trialDays * DAY : now;
         a.launch = { pct: +pr.launch.pct, months: +pr.launch.months, until: start + pr.launch.months * 30 * DAY - DAY };
       }
+      if (opts.code){
+        const c = await local.checkCode(opts.code);
+        if (!c) throw fail('code_invalid'); if (cycle !== 'monthly' || (a.startup && a.startup.status !== 'rejected')) throw fail('code_monthly');
+        const start = !a.trialEnds && pr.trialDays > 0 ? now + pr.trialDays * DAY : now;
+        a.launch = { pct: +c.pct, months: +c.months, until: start + c.months * 30 * DAY - DAY, code: c.code };
+        const l = await local.listCodes(); l.find(x => x.code === c.code).uses = (l.find(x => x.code === c.code).uses || 0) + 1; await store.set('codes', { list: l });
+      }
       if (opts.method === 'transfer'){   // bank transfer: the admin confirms the money and activates the account
         const pay = await local.getPayment();
         if (!pay.transfer || !pay.iban) throw fail('transfer_off');
@@ -157,8 +165,42 @@ window.PS = window.PS || {};
       const id = session.get(); if (!id) return null;
       const list = await accounts(), a = list.find(x => x.id === id);
       if (!a){ session.clear(); return null; }
-      return a;
+      const m = (await members()).find(x => x.user === id), org = m && list.find(x => x.id === m.acc);
+      return org ? { ...org, role: m.role, myEmail: a.email } : { ...a, role: 'owner', myEmail: a.email };
     },
+    /* team (test mode: only in this browser; the live site checks every rule on the server) */
+    async team(acc){ return { members: (await members()).filter(x => x.acc === acc.id).map(x => ({ id: x.user, email: x.email, name: x.name, role: x.role, ts: x.ts })),
+      invites: (await invites()).filter(x => x.acc === acc.id && x.exp > Date.now()).map(({ id, email, role, exp }) => ({ id, email, role, exp })), limit: PS.teamLimit((await local.getPricing()).plans.find(p => p.id === acc.plan)) }; },
+    async teamInvite(acc, email, role){
+      const tm = await local.team(acc); email = email.trim().toLowerCase();
+      if (email === acc.email || tm.members.some(m => m.email === email)) throw fail('already_member');
+      const rest = (await invites()).filter(x => !(x.acc === acc.id && x.email === email));
+      if (1 + tm.members.length + rest.filter(x => x.acc === acc.id && x.exp > Date.now()).length >= tm.limit) throw fail('team_limit');
+      const tok = PS.uid('t') + PS.uid(); rest.push({ id: PS.uid('i'), acc: acc.id, email, role, tok, exp: Date.now() + 7 * DAY });
+      await store.set('invites', { list: rest }); return tok; },
+    async teamCancel(id){ await store.set('invites', { list: (await invites()).filter(x => x.id !== id) }); },
+    async teamRole(id, role){ const l = await members(); const m = l.find(x => x.user === id); if (m) m.role = role; await store.set('members', { list: l }); },
+    async teamRemove(id){ await store.set('members', { list: (await members()).filter(x => x.user !== id) }); },
+    async inviteInfo(tok){ const i = (await invites()).find(x => x.tok === tok && x.exp > Date.now()), a = i && (await accounts()).find(x => x.id === i.acc); return a ? { company: a.company, email: i.email, role: i.role } : null; },
+    async acceptInvite(tok){
+      const l = await invites(), i = l.find(x => x.tok === tok && x.exp > Date.now()), a = (await accounts()).find(x => x.id === session.get());
+      if (!i) throw fail('invite_invalid'); if (!a) throw fail('login'); if (a.email !== i.email) throw fail('invite_other_email');
+      if (['trial', 'active', 'past_due'].includes(a.status)) throw fail('has_subscription');
+      const m = await members(); if (m.some(x => x.user === a.id)) throw fail('already_member');
+      m.push({ user: a.id, acc: i.acc, email: a.email, name: a.name, role: i.role, ts: Date.now() });
+      await store.set('members', { list: m }); await store.set('invites', { list: l.filter(x => x !== i) }); },
+    audit: async () => [],
+    apiKeys: async () => [], apiKeyCreate: async () => { throw fail('live_only'); }, apiKeyDelete: async () => {},
+    getFx: async () => null,             // exchange rates are fetched by the live server only
+    channels: async () => ({ email: false, push: false }),
+    loadHistory: async () => null,
+    async resetRequest(){ throw fail('live_only'); }, async resetPassword(){ throw fail('live_only'); },
+    getNews: async () => (await store.get('news').catch(() => null)) || {}, saveNews: v => store.set('news', v),
+    listCodes: async () => (await store.get('codes'))?.list || [],
+    async saveCode(c){ const l = (await store.get('codes'))?.list || [], i = l.findIndex(x => x.code === c.code); i < 0 ? l.unshift({ uses: 0, ...c }) : Object.assign(l[i], c); await store.set('codes', { list: l }); },
+    async delCode(code){ await store.set('codes', { list: ((await store.get('codes'))?.list || []).filter(x => x.code !== code) }); },
+    async checkCode(code){ const c = (await local.listCodes()).find(x => x.code === String(code).trim().toUpperCase()); return c && c.active && (!c.expires || c.expires > Date.now()) && (!c.max || (c.uses || 0) < c.max) ? { code: c.code, pct: c.pct, months: c.months } : null; },
+    health: async () => null,
     async loadWs(acc){ return (await store.get('ws_' + acc.id)) || PS.newWorkspace(acc); },
     async saveWs(acc, ws){ await store.set('ws_' + acc.id, ws); },
     async updateProfile(patch){ const list = await accounts(), a = list.find(x => x.id === session.get()); Object.assign(a, patch); await saveAccounts(list); return a; },
@@ -247,7 +289,7 @@ window.PS = window.PS || {};
   const mapAcc = r => r && ({ id: r.id, email: r.email, country: r.country || '', company: r.company, name: r.name, sector: r.sector, plan: r.plan, cycle: r.cycle,
     amount: +r.amount, currency: r.currency, status: r.status, created: ms(r.created_at), trialEnds: ms(r.trial_ends), renews: ms(r.renews), stripe: !!r.stripe_subscription,
     startup: r.startup || null, comp: !!r.comp, payMethod: r.pay_method || 'card',
-    launch: r.launch ? { pct: +r.launch.pct, months: +r.launch.months, until: ms(r.launch.until) } : null });
+    launch: r.launch ? { pct: +r.launch.pct, months: +r.launch.months, until: ms(r.launch.until), code: r.launch.code || '' } : null });
   const fnErr = async (error) => {
     let body = null; try{ body = await error.context?.json?.(); }catch{}
     const e = fail(body?.error || 'server', body?.error || error.message); if (body?.detail) e.detail = String(body.detail).slice(0, 200); return e;
@@ -259,6 +301,20 @@ window.PS = window.PS || {};
   };
   const uid = () => sess?.user?.id;
 
+  /* the API returns at most 1000 rows per request: read page by page. Errors stop everything, so a half-loaded
+     workspace is never shown (or saved back) as if it were complete. */
+  const pages = async (q, max = 6000) => {
+    const out = [];
+    while (out.length < max){
+      const { data, error } = await q(out.length, out.length + 999); if (error) throw fail('load', error.message);
+      out.push(...(data || [])); if ((data || []).length < 1000) break;
+    }
+    return out;
+  };
+  const rpc = async (name, args) => { const { data, error } = await sb.rpc(name, args); if (error) throw fail(/^\w+$/.test(error.message) ? error.message : 'server', error.message); return data; };
+  const mapHist = r => ({ id: 'h' + r.id, t: ms(r.t), me: r.me == null ? null : +r.me, c: r.c || {}, m: r.m || {}, src: r.source, ...(r.seen ? { seen: r.seen } : {}), ...(r.fx ? { fx: r.fx } : {}) });
+  const HIST = 'id,product_id,t,me,c,m,source,seen,fx';
+
   const live = {
     mode: () => 'live',
     async init(){
@@ -268,6 +324,7 @@ window.PS = window.PS || {};
         setItem: (k, v) => { try{ const keep = PS.remember(); (keep ? localStorage : sessionStorage).setItem(k, v); (keep ? sessionStorage : localStorage).removeItem(k); }catch{} },
         removeItem: k => { try{ localStorage.removeItem(k); sessionStorage.removeItem(k); }catch{} }
       };
+      PS.recovery = /type=recovery/.test(location.hash + location.search);   // came back from a "reset password" e-mail
       sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage } });
       sess = (await sb.auth.getSession()).data.session;
       sb.auth.onAuthStateChange((_e, s) => { sess = s; adminFlag = null; });
@@ -302,7 +359,7 @@ window.PS = window.PS || {};
       return { account: await live.me() };
     },
     async startTrial(planId, cycle, opts = {}){
-      const r = await invoke('billing', { action: 'checkout', plan: planId, cycle, method: opts.method || 'card', country: opts.country || '', origin: location.origin + location.pathname.replace(/index\.html$/, '') });
+      const r = await invoke('billing', { action: 'checkout', plan: planId, cycle, method: opts.method || 'card', country: opts.country || '', code: opts.code || '', origin: location.origin + location.pathname.replace(/index\.html$/, '') });
       if (r?.url){ location.href = r.url; return { redirect: true }; }
       if (r?.mode === 'transfer') return { ok: true, transfer: true, pending: !r.trial };
       if (r?.mode === 'paddle'){ const p = await PS.paddleCheckout(r); return { ok: true, paddle: true, completed: p.completed }; }
@@ -319,26 +376,33 @@ window.PS = window.PS || {};
     async logout(){ chan && sb.removeChannel(chan); chan = null; await sb.auth.signOut(); sess = null; },
     async me(){
       if (!uid()) return null;
+      const { data: org } = await sb.rpc('org_account');   // invited to an organisation? then its account is the one to work in
+      if (org?.id) return { ...mapAcc(org), role: org.role, myEmail: sess.user.email };
       const { data } = await sb.from('accounts').select('*').eq('id', uid()).maybeSingle();
-      return mapAcc(data);
+      return data && { ...mapAcc(data), role: 'owner', myEmail: data.email };
     },
 
     async loadWs(acc){
-      const [{ data: w }, { data: rows }, { data: ns }] = await Promise.all([
-        sb.from('workspaces').select('data,last_check').eq('account_id', acc.id).maybeSingle(),
-        sb.from('price_history').select('id,product_id,t,me,c,m').eq('account_id', acc.id).order('t', { ascending: false }).limit(6000),
-        sb.from('notifications').select('id,ts,type,payload,read').eq('account_id', acc.id).order('ts', { ascending: false }).limit(200)
+      const [{ data: w, error }, rows, { data: ns, error: e2 }, st] = await Promise.all([
+        sb.from('workspaces').select('data,last_check,rev').eq('account_id', acc.id).maybeSingle(),
+        pages((a, b) => sb.from('price_history').select(HIST).eq('account_id', acc.id).order('t', { ascending: false }).order('id', { ascending: false }).range(a, b)),
+        sb.from('notifications').select('id,ts,type,payload,read').eq('account_id', acc.id).order('ts', { ascending: false }).limit(200),
+        pages((a, b) => sb.from('link_status').select('product_id,cid,status,error,source,price,cur,ident,checked_at,ok_at').eq('account_id', acc.id).order('product_id').order('cid').range(a, b), 20000)
       ]);
+      if (error || e2) throw fail('load', (error || e2).message);
       let ws;
       if (!w){
-        ws = PS.newWorkspace(acc);
-        known = { hist: new Set(), ntf: new Map(), pids: new Set() };
-        await live.saveWs(acc, ws, true);
+        ws = PS.newWorkspace(acc); ws.status = {};
+        known = { hist: new Set(), ntf: new Map(), pids: new Set(), rev: 1 };
+        if (acc.role === 'owner' || !acc.role) await live.saveWs(acc, ws, true);
         return ws;
       }
-      ws = { ...PS.newWorkspace(acc), ...w.data, lastCheck: ms(w.last_check) };
       const byP = new Map();
-      (rows || []).slice().reverse().forEach(r => { const l = byP.get(r.product_id) || []; l.push({ id: 'h' + r.id, t: ms(r.t), me: r.me == null ? null : +r.me, c: r.c || {}, m: r.m || {} }); byP.set(r.product_id, l); });
+      rows.slice().reverse().forEach(r => { const l = byP.get(r.product_id) || []; l.push(mapHist(r)); byP.set(r.product_id, l); });
+      // very long histories: products whose newest record is older than the rows loaded above
+      if (rows.length >= 6000) (await pages((a, b) => sb.rpc('latest_prices', { aid: acc.id }).order('product_id').range(a, b), 20000))
+        .forEach(r => { if (!byP.has(r.product_id)) byP.set(r.product_id, [{ ...mapHist(r), id: 'latest-' + r.product_id }]); });
+      ws = { ...PS.newWorkspace(acc), ...w.data, lastCheck: ms(w.last_check) };
       ws.products = (ws.products || []).map(p => {
         const hist = byP.get(p.id) || [];
         const lastC = hist.length ? hist[hist.length - 1].c : {};
@@ -348,15 +412,18 @@ window.PS = window.PS || {};
         return { ...p, hist, links: (p.links || []).map(l => ({ ...l, price: lastC[l.cid] ?? l.price ?? 0, ...(lastM[l.cid] || {}) })) };
       });
       ws.notifications = (ns || []).map(n => ({ ...(n.payload || {}), id: n.id, ts: ms(n.ts), type: n.type, read: n.read }));
-      known = { hist: new Set((rows || []).map(r => 'h' + r.id)), ntf: new Map(ws.notifications.map(n => [n.id, n.read])), pids: new Set(ws.products.map(p => p.id)) };
+      ws.status = Object.fromEntries(st.map(r => [r.product_id + '|' + r.cid, { status: r.status, error: r.error, source: r.source, price: r.price == null ? null : +r.price, cur: r.cur, ident: r.ident || {}, checked: ms(r.checked_at), ok: ms(r.ok_at) }]));
+      known = { rev: w.rev, hist: new Set([...byP.values()].flat().map(h => h.id)), ntf: new Map(ws.notifications.map(n => [n.id, n.read])), pids: new Set(ws.products.map(p => p.id)) };
       return ws;
     },
     async saveWs(acc, ws, isNew){
-      const data = clone({ ...ws, notifications: undefined, lastCheck: undefined, lang: PS.lang });
-      data.products = (data.products || []).map(p => { const q = { ...p }; delete q.hist; return q; });
-      const q = isNew ? sb.from('workspaces').insert({ account_id: acc.id, data }) : sb.from('workspaces').update({ data }).eq('account_id', acc.id);
-      const { error } = await q;
+      const data = clone({ ...ws, notifications: undefined, lastCheck: undefined, status: undefined, lang: PS.lang });
+      data.products = (data.products || []).map(p => { const q = { ...p }; delete q.hist; delete q.full; return q; });
+      const q = isNew ? sb.from('workspaces').insert({ account_id: acc.id, data }) : sb.from('workspaces').update({ data }).eq('account_id', acc.id).eq('rev', known.rev).select('rev');
+      const { data: saved, error } = await q;
       if (error) throw fail(/plan_limit_products/.test(error.message) ? 'limit_products' : /plan_limit_competitors/.test(error.message) ? 'limit_comps' : 'save', error.message);
+      // no row changed: a colleague saved in the meantime (or this user may only read)
+      if (!isNew){ if (!saved?.length) throw fail('conflict'); known.rev = saved[0].rev; }
       // new history points (my price changes, manual competitor prices)
       const newPts = [];
       ws.products.forEach(p => (p.hist || []).forEach(h => { if (!h.id || !known.hist.has(h.id)) newPts.push({ p, h }); }));
@@ -384,7 +451,50 @@ window.PS = window.PS || {};
       if (del.length > 0 && del.length < 50) await sb.from('notifications').delete().in('id', del);
       known.ntf = new Map((ws.notifications || []).map(n => [n.id, !!n.read]));
     },
+    /* complete history of one product (up to 20,000 records), for the long periods of its chart */
+    async loadHistory(acc, pid){
+      const rows = await pages((a, b) => sb.from('price_history').select(HIST).eq('account_id', acc.id).eq('product_id', pid).order('t').order('id').range(a, b), 20000);
+      rows.forEach(r => known.hist.add('h' + r.id)); return rows.map(mapHist);
+    },
+    async team(acc){
+      const [m, i, pr] = await Promise.all([sb.from('org_members').select('user_id,email,name,role,created_at').eq('account_id', acc.id).order('created_at'),
+        ['owner', 'admin'].includes(acc.role) ? sb.from('org_invites').select('id,email,role,expires_at').eq('account_id', acc.id).is('accepted_at', null).gt('expires_at', new Date().toISOString()) : { data: [] }, live.getPricing()]);
+      if (m.error || i.error) throw fail('load', (m.error || i.error).message);
+      return { members: m.data.map(x => ({ id: x.user_id, email: x.email, name: x.name, role: x.role, ts: ms(x.created_at) })), invites: i.data.map(x => ({ id: x.id, email: x.email, role: x.role, exp: ms(x.expires_at) })), limit: PS.teamLimit(pr.plans.find(p => p.id === acc.plan)) };
+    },
+    teamInvite: (_acc, email, role) => rpc('org_invite', { em: email, r: role }),
+    teamCancel: id => rpc('org_invite_cancel', { iid: id }),
+    teamRole: (id, role) => rpc('org_set_role', { uid: id, r: role }),
+    teamRemove: id => rpc('org_remove', { uid: id }),
+    inviteInfo: tok => rpc('org_invite_info', { tok }),
+    acceptInvite: tok => rpc('org_accept', { tok }),
+    async audit(acc){ const { data, error } = await sb.from('audit_log').select('id,ts,actor,action,detail').eq('account_id', acc.id).order('ts', { ascending: false }).limit(100); if (error) throw fail('load', error.message); return data.map(r => ({ ...r, ts: ms(r.ts) })); },
+    async apiKeys(acc){ const { data, error } = await sb.from('api_keys').select('id,name,prefix,created_at,last_used').eq('account_id', acc.id).order('created_at'); if (error) throw fail('load', error.message); return data.map(k => ({ id: k.id, name: k.name, prefix: k.prefix, created: ms(k.created_at), used: ms(k.last_used) })); },
+    apiKeyCreate: label => rpc('api_key_create', { label }), apiKeyDelete: id => rpc('api_key_delete', { kid: id }),
+    async getFx(){ const { data } = await sb.from('settings').select('value').eq('key', 'fx').maybeSingle(); return data?.value || null; },
+    channels: () => invoke('check-prices', { mode: 'channels' }),
+    async resetRequest(email){ const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (error) throw fail(error.status === 429 ? 'too_many' : 'server', error.message); },
+    async resetPassword(pw){ const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw fail(/password/i.test(error.message) ? 'pass' : 'server', error.message); PS.recovery = false; },
+    async getNews(){ const { data } = await sb.from('settings').select('value').eq('key', 'news').maybeSingle(); return data?.value || {}; },
+    async saveNews(v){ const { error } = await sb.from('settings').upsert({ key: 'news', value: v, updated_at: new Date().toISOString() }); if (error) throw error; },
+    async listCodes(){
+      const [c, r] = await Promise.all([sb.from('discount_codes').select('*').order('created_at', { ascending: false }), sb.from('code_redemptions').select('code')]); if (c.error) throw fail('load', c.error.message);
+      return c.data.map(x => ({ code: x.code, pct: +x.pct, months: x.months, max: x.max_uses, expires: ms(x.expires_at), active: x.active, uses: (r.data || []).filter(y => y.code === x.code).length })); },
+    async saveCode(c){ const { error } = await sb.from('discount_codes').upsert({ code: c.code, pct: c.pct, months: c.months, max_uses: c.max || 0, expires_at: c.expires ? new Date(c.expires).toISOString() : null, active: c.active !== false }); if (error) throw fail('save', error.message); },
+    async delCode(code){ const { error } = await sb.from('discount_codes').delete().eq('code', code); if (error) throw fail('save', error.message); },
+    checkCode: code => rpc('check_code', { c: code }),
+    async health(){
+      const day = new Date(Date.now() - DAY).toISOString();
+      const [runs, errs, n, bad, au] = await Promise.all([sb.from('monitor_runs').select('*').order('started_at', { ascending: false }).limit(20),
+        sb.from('link_status').select('account_id,product_id,cid,status,error,checked_at').in('status', ['error', 'gone', 'mismatch']).order('checked_at', { ascending: false }).limit(50),
+        sb.from('link_status').select('cid', { count: 'exact', head: true }), sb.from('link_status').select('cid', { count: 'exact', head: true }).in('status', ['error', 'gone', 'mismatch']),
+        sb.from('audit_log').select('id,ts,actor,action,detail').or('account_id.is.null,action.eq.account.change').order('ts', { ascending: false }).limit(30)]);
+      for (const x of [runs, errs, n, bad, au]) if (x.error) throw fail('load', x.error.message);
+      return { runs: runs.data.map(r => ({ ...r, t: ms(r.started_at), end: ms(r.finished_at) })), errors: errs.data.map(e => ({ ...e, t: ms(e.checked_at) })), links: n.count || 0, bad: bad.count || 0,
+        lastDay: runs.data.filter(r => r.started_at > day).length, audit: au.data.map(r => ({ ...r, ts: ms(r.ts) })) }; },
     async updateProfile(patch){
+      const org = await live.me();
+      if (org && org.role !== 'owner'){ if (patch.company != null) await rpc('org_update', { new_company: patch.company }); return live.me(); }
       const p = {}; ['company', 'name', 'sector'].forEach(k => patch[k] != null && (p[k] = patch[k]));
       const { error } = await sb.from('accounts').update(p).eq('id', uid()); if (error) throw error;
       return live.me();
@@ -407,11 +517,11 @@ window.PS = window.PS || {};
       const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
       const j = sub.toJSON();
       await sb.from('push_subscriptions').delete().eq('endpoint', j.endpoint);
-      const { error } = await sb.from('push_subscriptions').insert({ account_id: uid(), endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device: navigator.userAgent.slice(0, 160) });
+      const { error } = await sb.from('push_subscriptions').insert({ account_id: (await live.me()).id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device: navigator.userAgent.slice(0, 160) });
       if (error) throw error;
       return true;
     },
-    async pushDevices(){ const { data } = await sb.from('push_subscriptions').select('id,device,created_at').eq('account_id', uid()); return data || []; },
+    async pushDevices(){ const { data } = await sb.from('push_subscriptions').select('id,device,created_at'); return data || []; },
     pushTest: lang => invoke('push-test', { lang }),
     onChange(acc, cb){
       chan && sb.removeChannel(chan);
@@ -450,8 +560,10 @@ window.PS = window.PS || {};
     async adminUser(){ const { data } = await sb.from('admin_settings').select('value').eq('key', 'login').maybeSingle(); return data?.value?.user || 'Admin.123.!!'; },
     async setAdminUser(u){ const { error } = await sb.rpc('admin_set_login', { u: String(u).trim() }); if (error) throw fail('save', error.message); },
     async listAccounts(){
+      const { data: tm } = await sb.from('org_members').select('user_id,account_id');   // invited team members are not customers of their own
+      const skip = new Set((tm || []).map(x => x.user_id));
       const { data } = await sb.from('accounts').select('*').neq('id', uid()).order('created_at', { ascending: false }).limit(2000);
-      return (data || []).map(mapAcc);
+      return (data || []).filter(r => !skip.has(r.id)).map(r => ({ ...mapAcc(r), team: 1 + (tm || []).filter(x => x.account_id === r.id).length }));
     },
     async listPayments(){
       const { data } = await sb.from('payments').select('*').order('ts', { ascending: false }).limit(1000);
