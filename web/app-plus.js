@@ -148,7 +148,7 @@
     </div>
     ${sib.length ? `<div class="card" style="margin-top:20px"><h3>${t('x.similar', { c: esc(p.cat) })}</h3>${table([[t('col.product')], [t('col.mine'), 'n'], [t('col.lowest'), 'n'], [t('x.avg'), 'n'], [t('col.status')]], [p, ...sib].map(x => { const y = S.market(x.me, A.prices(x).map(l => l.price)); return [link(x.id, x.name), PS.money(x.me), PS.money(y?.lo), PS.money(y && r2(y.avg)), A.posTag(x)]; }))}</div>` : ''}
     <details class="card" style="margin-top:20px"><summary><strong>${t('x.recH')}</strong> (${recs.length})</summary>${table([[t('adm.date')], [t('col.store')], [t('col.price'), 'n'], [t('x.srcCol')]], recs.slice(0, 200).map(({ h, c, v }) => { const f = h.fx?.[c];
-      return [PS.dt(h.t, true), esc(A.compName(c)), PS.money(v), `<span class="small">${srcText(h, c)}</span>` + (f ? `<div class="tiny mut">${t('x.conv', { p: PS.num(f.price, 2) + ' ' + esc(f.cur), r: PS.num(f.rate, 4), s: esc(f.source), d: esc(f.asOf) })}</div>` : '')]; }))}</details>`;
+      return [PS.dt(h.t, true), esc(A.compName(c)), PS.money(v), `<span class="small">${srcText(h, c)}</span>` + (f && f.source ? `<div class="tiny mut">${t('x.conv', { p: PS.num(f.price, 2) + ' ' + esc(f.cur), r: PS.num(f.rate, 4), s: esc(f.source), d: esc(f.asOf) })}</div>` : '')]; }))}</details>`;
   };
 
   /* ---------- competitors ---------- */

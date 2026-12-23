@@ -90,18 +90,15 @@ async function checkAccount(acc: Account, pr: Pricing, fx: Fx | null): Promise<R
           st = { status: avail === "out" ? "out" : "ok", source: r.source, price: r.price, cur: pageCur, ident };
           res.found++;
           let price = Math.round(r.price * k * 100) / 100;
-          if (pageCur !== myCur && fx) {
-            const old = (last.get(p.id)?.c || {})[l.cid];
-            // no currency known for the old value yet (stored before conversion existed, or typed in): a conversion, not a price change
-            const first = old > 0 && !prev?.cur;
-            const same = old > 0 && !!prev && Number(prev.price) === r.price && prev.cur === pageCur;
-            // the store's own price didn't move: small exchange-rate moves are ignored, bigger ones are recorded but never raise an alarm
-            if (same && Math.abs(price - old) / old < 0.01) price = old;
-            else {
-              const n = notes_fx.get(p.id) || {};
-              n[l.cid] = { price: r.price, cur: pageCur, rate: k, asOf: fx.asOf, source: fx.source, ...(same || first ? { rateOnly: true } : {}) };
-              notes_fx.set(p.id, n);
-            }
+          const old = (last.get(p.id)?.c || {})[l.cid] ?? 0, foreign = pageCur !== myCur;
+          // the store's own price didn't move; or no currency is known for the old value yet (stored before conversion existed, or typed in)
+          const same = old > 0 && !!prev && Number(prev.price) === r.price && prev.cur === pageCur;
+          const first = foreign && old > 0 && !prev?.cur;
+          if (foreign && same && Math.abs(price - old) / old < 0.01) price = old; // small exchange-rate moves are ignored
+          else if (foreign || (same && price !== old)) { // also when the customer changed the currency of their account
+            const n = notes_fx.get(p.id) || {};
+            n[l.cid] = { price: r.price, cur: pageCur, rate: k, asOf: foreign ? fx!.asOf : "", source: foreign ? fx!.source : "", ...(same || first ? { rateOnly: true } : {}) };
+            notes_fx.set(p.id, n); // recorded, but a rateOnly entry never raises an alarm
           }
           const m = found.get(p.id) || {}; m[l.cid] = price; found.set(p.id, m);
           const so = extractSocial(html);
@@ -151,7 +148,9 @@ async function checkAccount(acc: Account, pr: Pricing, fx: Fx | null): Promise<R
       const body = a.reason === "below" ? pt(lang, "below", vars) : a.reason === "undercut" ? pt(lang, "undercut", vars) : pt(lang, "move", vars);
       await tell(a.push, pt(lang, a.kind === "alarm" ? "alarm" : "change"), body, "ps-" + c.pid + "-" + c.cid);
     }
-    const avg = ws.rules.aboveAvg ? crossedAverage(p.me, oldC, merged) : null;
+    // conversion-only moves count as if they had always been there, so only real price changes can cross the average
+    const base = { ...oldC, ...Object.fromEntries(Object.entries(got).filter(([k]) => fxn[k]?.rateOnly)) };
+    const avg = ws.rules.aboveAvg ? crossedAverage(p.me, base, merged) : null;
     if (avg != null) {
       notes.push({ account_id: acc.id, ts: now, type: "avg", payload: { prod: p.name, pid: p.id, from: p.me, to: avg } });
       await tell(ws.rules.push !== false, pt(lang, "alarm"), pt(lang, "avg", { prod: p.name, from: fmt(p.me, cur), to: fmt(avg, cur) }), "ps-avg-" + p.id);
