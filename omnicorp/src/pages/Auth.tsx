@@ -2,9 +2,14 @@ import { type ReactNode, useState } from "react";
 import { DEPARTMENTS } from "@engine/departments/index.ts";
 import { Button, Field, Form, Problem } from "../components/ui.tsx";
 import { supabase } from "../lib/supabase.ts";
+import { ThemeButton, useTheme } from "../lib/theme.tsx";
+import { Core } from "../nexus/Core.tsx";
 
 const home = () => location.origin + location.pathname;
 function Frame({ children }: { children: ReactNode }) {
+  const { dark } = useTheme();
+  if (dark) return <div className="grid min-h-screen lg:grid-cols-[1.35fr_1fr]"><div className="relative flex min-h-72 flex-col"><p className="absolute left-6 top-6 z-10 text-lg font-semibold sm:left-10">NEXUS <span className="font-normal text-soft">by OmniCorp AI</span></p><div className="relative flex-1"><div className="absolute inset-0 lg:inset-y-8"><Core nodes={Object.fromEntries(DEPARTMENTS.map((d) => [d.slug, "lit" as const]))} label="AI core with 20 departments around it" /></div></div><h1 className="px-6 pb-8 text-center text-3xl font-semibold sm:text-4xl">One command. An entire company.</h1></div>
+    <div className="flex items-center justify-center border-line px-6 pb-10 lg:border-l lg:py-10"><div className="w-full max-w-sm"><div className="holo p-6 sm:p-8">{children}</div><ThemeButton className="mt-4 text-sm text-soft hover:text-ink" /></div></div></div>;
   return <div className="min-h-screen lg:grid lg:grid-cols-[1.1fr_1fr]">
     <div className="bg-navy px-6 py-10 text-white sm:px-12 lg:flex lg:flex-col lg:justify-between lg:py-14">
       <p className="flex items-center gap-2.5 text-lg font-semibold"><img src="./icon.svg" alt="" className="size-8 rounded-md ring-1 ring-navy-3" />OmniCorp AI</p>

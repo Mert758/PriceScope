@@ -20,6 +20,13 @@ PriceScope'tan tamamen bağımsızdır: kendi klasörü, kendi veritabanı ve ke
 | `supabase/migrations/` | Tablolar, satır düzeyi güvenlik, yetkiler |
 | `tests/` | Motor testleri ve gerçek veritabanıyla entegrasyon testleri |
 
+## İki görünüm
+
+- **Koyu mod (NEXUS, varsayılan):** `src/nexus/`. Holografik çekirdek, canlı akış, şirket haritası, asistan, karar merkezi ve analiz. Çekirdeğin 20 segmenti 20 departmandır ve görevlerin gerçek durumunu gösterir.
+- **Açık mod:** klasik arayüz (`src/pages/`). Hesap menüsünden geçiş yapılır; seçim tarayıcıda saklanır.
+
+Sesli komut tarayıcının kendi konuşma tanımasını kullanır (Chrome, Edge, Safari); ses, tarayıcı üreticisinin hizmetine gidebilir.
+
 ## Bilgisayarda çalıştırma
 
 Gerekenler: Node.js 22.18+ ve Docker.

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/schibsted-grotesk";
+@import "@fontsource-variable/saira";
 
 @theme {
   --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
@@ -20,9 +21,17 @@
   --color-amber-tint: #fff1d8;
   --color-red: #b3261e;
   --color-red-tint: #fdeae8;
+  --color-surface: #ffffff;
+  --color-on-blue: #ffffff;
+  --color-off: #8c9ab0;
+  --color-bar: #1f5eff;
+  --color-bar-soft: #8fb0ff;
+  --color-line-done: #7fbf9f;
+  --color-line-idle: #cbd5e3;
+  --color-violet: #6a3fe0;
 }
 @layer base {
-  html { color: var(--color-ink); background: #fff; font-size: 15px; }
+  html { color: var(--color-ink); background: var(--color-surface); font-size: 15px; }
   h1, h2, h3 { text-wrap: balance; }
   button, [role="button"], select { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
@@ -30,9 +39,41 @@
   .dark-area :focus-visible { outline-color: #8fb0ff; }
 }
 @layer components {
-  .input { @apply w-full rounded-md border border-line bg-white px-3 py-2 text-ink placeholder:text-soft/70 disabled:bg-wash; }
+  .input { @apply w-full rounded-md border border-line bg-surface px-3 py-2 text-ink placeholder:text-soft/70 disabled:bg-wash; }
   .link { @apply text-blue underline-offset-2 hover:underline; }
 }
 @keyframes working { 50% { opacity: .35; } }
 .working { animation: working 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+
+/* ───────────── NEXUS: the dark interface. Light mode uses none of this. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --font-sans: "Saira Variable", system-ui, sans-serif;
+  --color-navy: #0a111b; --color-navy-2: #102033; --color-navy-3: #1d3b52; --color-mist: #93b1c4;
+  --color-ink: #eaf6ff; --color-soft: #8fa9ba; --color-line: #18293a; --color-wash: #0d1826; --color-surface: #0a111b;
+  --color-blue: #00c8ff; --color-blue-2: #00f0ff; --color-tint: #08283a; --color-on-blue: #04202c;
+  --color-green: #39e6a0; --color-green-tint: #0a2b22; --color-amber: #ff9b42; --color-amber-tint: #2e1e10; --color-red: #ff8080; --color-red-tint: #30151b;
+  --color-off: #3a5064; --color-bar: #00a3d4; --color-bar-soft: #0b4d67; --color-line-done: #1f8f69; --color-line-idle: #24394c; --color-violet: #a583ff;
+}
+html[data-theme="dark"] { background: #05080d; }
+[data-theme="dark"] body { min-height: 100vh; background: radial-gradient(70rem 40rem at 50% -12rem, #0a2233 0, transparent 70%) fixed, #05080d; }
+[data-theme="dark"] h1, [data-theme="dark"] h2, [data-theme="dark"] h3 { letter-spacing: 0; }
+[data-theme="dark"] ::selection { background: #00c8ff; color: #04202c; }
+
+@layer components {
+  /* A panel is glass with two lit corners: the only frame used in the dark interface. */
+  .holo { position: relative; background: linear-gradient(160deg, #0d1b2acc, #0a111bcc); border: 1px solid #14293b; }
+  .holo::before, .holo::after { content: ""; position: absolute; width: 14px; height: 14px; pointer-events: none; border: solid #00c8ff; opacity: .75; }
+  .holo::before { top: -1px; left: -1px; border-width: 1.5px 0 0 1.5px; }
+  .holo::after { bottom: -1px; right: -1px; border-width: 0 1.5px 1.5px 0; }
+  .rail::-webkit-scrollbar { width: 6px; } .rail { scrollbar-width: thin; scrollbar-color: #1d3b52 transparent; }
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+@keyframes unfold { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes news { from { opacity: 0; transform: translateX(16px); background: #00c8ff33; } }
+@keyframes flowline { to { stroke-dashoffset: -24; } }
+.arrive { animation: arrive .35s ease-out; }
+.unfold { animation: unfold .4s ease-out; }
+.news { animation: news .6s ease-out; }
+.flowline { stroke-dasharray: 4 8; animation: flowline 1s linear infinite; }

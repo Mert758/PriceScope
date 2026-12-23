@@ -4,7 +4,7 @@ import type { TaskStatus } from "../lib/types.ts";
 
 type Kind = "primary" | "secondary" | "quiet" | "danger" | "light";
 const KIND: Record<Kind, string> = {
-  primary: "bg-blue text-white hover:bg-blue-2", secondary: "border border-line bg-white hover:bg-wash", quiet: "text-blue hover:bg-tint", danger: "border border-red/40 bg-white text-red hover:bg-red-tint",
+  primary: "bg-blue text-on-blue hover:bg-blue-2", secondary: "border border-line bg-surface hover:bg-wash", quiet: "text-blue hover:bg-tint", danger: "border border-red/40 bg-surface text-red hover:bg-red-tint",
   light: "border border-navy-3 text-white hover:bg-navy-2",
 };
 export function Button({ kind = "secondary", busy, className = "", children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: Kind; busy?: boolean }) {
@@ -24,12 +24,12 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
     <p id={`${id}-h`} className={`mt-1 text-sm ${error ? "text-red" : "text-soft"}`}>{error || hint}</p></div>;
 }
 export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
-  return <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)} className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${checked ? "bg-blue" : "bg-[#8c9ab0]"}`}><span className={`absolute top-0.5 size-5 rounded-full bg-white transition-all ${checked ? "left-[1.35rem]" : "left-0.5"}`} /></button>;
+  return <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)} className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${checked ? "bg-blue" : "bg-off"}`}><span className={`absolute top-0.5 size-5 rounded-full bg-white transition-all ${checked ? "left-[1.35rem]" : "left-0.5"}`} /></button>;
 }
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = ref.current!; d.showModal(); return () => d.close(); }, []);
-  return <dialog ref={ref} onCancel={(e) => { e.preventDefault(); onClose(); }} aria-label={title} className={`m-auto w-[calc(100%-2rem)] rounded-lg p-0 text-ink backdrop:bg-navy/50 ${wide ? "max-w-3xl" : "max-w-lg"}`}>
+  return <dialog ref={ref} onCancel={(e) => { e.preventDefault(); onClose(); }} aria-label={title} className={`m-auto w-[calc(100%-2rem)] rounded-lg bg-surface p-0 text-ink backdrop:bg-navy/50 ${wide ? "max-w-3xl" : "max-w-lg"}`}>
     <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-3.5"><h2 className="text-lg font-semibold">{title}</h2><button type="button" aria-label="Close" className="px-2 text-xl leading-none text-soft hover:text-ink" onClick={onClose}>×</button></div>
     <div className="max-h-[75vh] overflow-y-auto p-5">{children}</div></dialog>;
 }

@@ -11,9 +11,11 @@ import { supabase, useAction, useApp, useRows } from "../lib/app.tsx";
 import { call } from "../lib/supabase.ts";
 import type { DeptReport, Log, Shared, Task } from "../lib/types.ts";
 import { useNavigate } from "react-router-dom";
+import { useTheme } from "../lib/theme.tsx";
+import { Conversation } from "../nexus/Assistant.tsx";
 
 interface Row { id: string; data: Rec; is_demo: boolean }
-const TABS = ["Overview", "Register", "Tasks", "Reports", "Communication", "Settings"] as const;
+const TABS = ["Overview", "Conversation", "Register", "Tasks", "Reports", "Communication", "Settings"] as const;
 export default function Department() {
   const { slug = "" } = useParams(), d = bySlug[slug], { config, departments } = useApp();
   if (!d) return <Navigate to="/departments" replace />;
@@ -21,7 +23,7 @@ export default function Department() {
   return <Inner key={slug} slug={slug} enabled={config[d.id]?.enabled !== false} />;
 }
 function Inner({ slug, enabled }: { slug: string; enabled: boolean }) {
-  const d = bySlug[slug], { company, canWrite, time } = useApp(), nav = useNavigate(), [tab, setTab] = useState<typeof TABS[number]>("Overview"), [ask, setAsk] = useState(false), [text, setText] = useState("");
+  const { dark } = useTheme(), d = bySlug[slug], { company, canWrite, time } = useApp(), nav = useNavigate(), [tab, setTab] = useState<typeof TABS[number]>("Overview"), [ask, setAsk] = useState(false), [text, setText] = useState("");
   const records = useRows<Row[]>(["records", d.id], (c) => supabase.from("business_records").select("id, data, is_demo").eq("company_id", c).eq("department_id", d.id).order("created_at").limit(1000));
   const tasks = useRows<Task[]>(["tasks", "dept", d.id], (c) => supabase.from("tasks").select("*").eq("company_id", c).eq("department_id", d.id).order("created_at", { ascending: false }).limit(200), { every: 5000 });
   const reports = useRows<DeptReport[]>(["dept-reports", d.id], (c) => supabase.from("department_reports").select("*").eq("company_id", c).eq("department_id", d.id).eq("superseded", false).order("created_at", { ascending: false }).limit(100));
@@ -30,12 +32,14 @@ function Inner({ slug, enabled }: { slug: string; enabled: boolean }) {
   const t = tasks.data ?? [], done = t.filter((x) => x.status === "completed"), open = t.filter((x) => !["completed", "failed", "cancelled"].includes(x.status)), conf = reports.data?.length ? Math.round(reports.data.reduce((s, r) => s + r.confidence, 0) / reports.data.length) : null, ok = done.filter((x) => ["passed", "approved"].includes(x.review_status)).length;
   return <Page title={d.name} intro={d.mission} actions={canWrite && <Button kind="primary" disabled={!enabled} onClick={() => setAsk(true)}>Give a task</Button>}>
     {!enabled && <p className="mb-5 rounded-md bg-amber-tint px-4 py-3 text-amber">This department is switched off. Commands skip it until you switch it on in its settings.</p>}
-    <div role="tablist" aria-label="Department pages" className="mb-7 flex gap-1 overflow-x-auto border-b border-line">{TABS.map((x) => <button key={x} role="tab" type="button" aria-selected={tab === x} onClick={() => setTab(x)} className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 ${tab === x ? "border-blue font-semibold text-blue" : "border-transparent text-soft hover:text-ink"}`}>{x === "Register" ? d.register.title : x}</button>)}</div>
+    <div role="tablist" aria-label="Department pages" className="mb-7 flex gap-1 overflow-x-auto border-b border-line">{TABS.filter((x) => dark || x !== "Conversation").map((x) => <button key={x} role="tab" type="button" aria-selected={tab === x} onClick={() => setTab(x)} className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 ${tab === x ? "border-blue font-semibold text-blue" : "border-transparent text-soft hover:text-ink"}`}>{x === "Register" ? d.register.title : x}</button>)}</div>
     {tab === "Overview" && <>
+      {dark && <Pending id={d.id} />}
       <Load q={records}>{(r) => r.length ? <><Section title={`From the ${d.register.title.toLowerCase()}`}><Stats points={now.supporting_data} /><div className="mt-7"><ChartGrid series={now.series} /></div></Section>{!!now.findings.filter((f) => f.basis !== "template").length && <Section title="What the numbers say"><Findings items={now.findings.filter((f) => f.basis !== "template")} />{now.risks.map((x, i) => <p key={i} className="mt-2.5 max-w-prose"><span className="mr-2">{x.text}</span><Severity level={x.severity} /></p>)}</Section>}</> : <Section title={d.register.title}><Empty title={`${d.register.title} is empty`}><p>{d.register.help}</p>{canWrite && <Button className="mt-3" onClick={() => setTab("Register")}>Add the first {d.register.entry}</Button>}</Empty></Section>}</Load>
       <Section title="Work for commands"><Stats points={[{ label: "Tasks completed", value: done.length }, { label: "Open tasks", value: open.length }, { label: "Failed", value: t.filter((x) => x.status === "failed").length }, { label: "Average confidence", value: conf === null ? "No reports yet" : `${conf}%` }, { label: "Passed the quality check", value: done.length ? `${ok} of ${done.length}` : "No tasks yet" }]} />{!!open.length && <div className="mt-5"><TaskTable tasks={open} /></div>}</Section>
       <div className="grid gap-x-12 md:grid-cols-2"><Section title="Responsibilities"><p className="mb-2 text-soft">{d.role}</p><ul className="list-disc space-y-1 pl-5">{d.responsibilities.map((r) => <li key={r}>{r}</li>)}</ul></Section><Section title="Works with"><p className="mb-2 text-soft">Uses findings from</p><p>{d.needs.length ? d.needs.map((n) => bySlug[n].name).join(", ") : "No other department. It works from its own register and documents."}</p><p className="mb-2 mt-4 text-soft">Passes findings to</p><p>{Object.values(byId).filter((x) => x.needs.includes(slug)).map((x) => x.name).join(", ") || "You. It has the last word."}</p></Section></div>
     </>}
+    {tab === "Conversation" && dark && <div className="flex h-[calc(100dvh-19rem)] min-h-96 flex-col"><Conversation department={slug} /></div>}
     {tab === "Register" && <Register slug={slug} q={records} />}
     {tab === "Tasks" && <Load q={tasks} what="tasks">{(x) => x.length ? <TaskTable tasks={x} /> : <Empty title="No tasks yet">Give this department a task, or send a command that needs it.</Empty>}</Load>}
     {tab === "Reports" && <Load q={reports} what="reports">{(x) => x.length ? <Table head={["Date", "Report", "Confidence", "Method"]}>{x.map((r) => <tr key={r.id}><td className="whitespace-nowrap">{time(r.created_at)}</td><td><Link className="hover:text-blue" to={`/tasks/${r.task_id}`}>{r.output.objective}</Link></td><td>{r.confidence}%</td><td className="whitespace-nowrap">{r.engine === "rules" ? "Rule-based" : "Rules and AI"}</td></tr>)}</Table> : <Empty title="No reports yet">Every finished task leaves a report here.</Empty>}</Load>}
@@ -43,6 +47,10 @@ function Inner({ slug, enabled }: { slug: string; enabled: boolean }) {
     {tab === "Settings" && <DepartmentSettings id={d.id} />}
     {ask && <Modal title={`Give ${d.name} a task`} onClose={() => setAsk(false)}><Form onSubmit={() => send.mutate()}><Field label="What should it do?" hint="Only this department works on it."><textarea className="input" rows={3} maxLength={4000} placeholder={d.defaultObjective} value={text} onChange={(e) => setText(e.target.value)} /></Field><div className="mt-4 flex justify-end"><Button kind="primary" type="submit" busy={send.isPending} disabled={text.trim().length < 3}>Send task</Button></div></Form></Modal>}
   </Page>;
+}
+function Pending({ id }: { id: number }) {
+  const q = useRows<{ id: string; title: string }[]>(["approvals", "dept", id], (c) => supabase.from("approvals").select("id, title").eq("company_id", c).eq("department_id", id).eq("status", "pending"), { every: 8000 });
+  return q.data?.length ? <Section title="Waiting for your approval"><ul className="space-y-1.5">{q.data.map((a) => <li key={a.id}><Link className="link" to="/approvals">{a.title}</Link></li>)}</ul></Section> : null;
 }
 export function TaskTable({ tasks, department }: { tasks: Task[]; department?: boolean }) {
   const { day } = useApp();

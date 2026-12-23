@@ -23,10 +23,10 @@ export function Flow({ tasks, deps, selected, onSelect }: { tasks: Task[]; deps:
   return <div className="overflow-x-auto pb-2"><div className="relative mx-auto" style={{ width: g.width, height: g.height }}>
     <svg aria-hidden className="absolute inset-0" width={g.width} height={g.height} fill="none">{g.lines.map(({ f, to }) => {
       const a = g.pos[f], b = g.pos[to], x1 = a.x + W / 2, y1 = a.y + H, x2 = b.x + W / 2, y2 = b.y, m = (y2 - y1) / 2, on = selected === f || selected === to, done = state[f].status === "completed";
-      return <path key={f + to} d={`M${x1} ${y1}C${x1} ${y1 + m} ${x2} ${y2 - m} ${x2} ${y2}`} stroke={on ? "#1f5eff" : done ? "#7fbf9f" : "#cbd5e3"} strokeWidth={on ? 2.5 : 1.5} />;
+      return <path key={f + to} d={`M${x1} ${y1}C${x1} ${y1 + m} ${x2} ${y2 - m} ${x2} ${y2}`} stroke={on ? "var(--color-blue)" : done ? "var(--color-line-done)" : "var(--color-line-idle)"} strokeWidth={on ? 2.5 : 1.5} />;
     })}</svg>
     {tasks.map((t) => <button key={t.id} type="button" onClick={() => onSelect(t.id)} aria-pressed={selected === t.id} style={{ left: g.pos[t.id].x, top: g.pos[t.id].y, width: W, height: H }} title={t.title}
-      className={`absolute rounded-md border bg-white px-3 text-left leading-tight transition-colors ${selected === t.id ? "border-blue ring-2 ring-blue/25" : t.status === "needs_approval" ? "border-amber" : t.status === "failed" ? "border-red" : "border-line hover:border-blue"} ${["waiting", "pending", "cancelled"].includes(t.status) ? "text-soft" : ""}`}>
+      className={`absolute rounded-md border bg-surface px-3 text-left leading-tight transition-colors ${selected === t.id ? "border-blue ring-2 ring-blue/25" : t.status === "needs_approval" ? "border-amber" : t.status === "failed" ? "border-red" : "border-line hover:border-blue"} ${["waiting", "pending", "cancelled"].includes(t.status) ? "text-soft" : ""}`}>
       <span className="block truncate text-sm font-semibold">{t.kind === "clarification" ? "Marketing, reworked" : deptName(t.department_id)}</span><span className="mt-0.5 flex items-center gap-1.5 text-xs"><Mark status={t.status} />{statusLabel(t.status)}</span></button>)}
   </div></div>;
 }
