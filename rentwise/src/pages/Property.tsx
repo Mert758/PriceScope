@@ -39,8 +39,8 @@ export function Buildings() {
   return <><PageHead title={t('buildings')}>{isAdmin && <Button kind="primary" onClick={() => setParams({ new: '1' })}><Plus size={17} />{t('add_building')}</Button>}</PageHead>
     <Filters><SearchBox value={q} onChange={setQ} />{refs.live.length < refs.buildings.length && <select aria-label={t('status')} className="input w-auto" value={archived} onChange={e => setArchived(e.target.value)}><option value="live">{t('active')}</option><option value="archived">{t('archived')}</option></select>}</Filters>
     {rows.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{rows.map(b => { const apts = refs.apartments.filter(a => a.building_id === b.id), n = apts.filter(a => state(a) !== 'vacant').length
-      return <Link key={b.id} to={`/buildings/${b.id}`} className="panel flex flex-col overflow-hidden hover:border-[#9fb0c3]">
-        <div className="flex h-40 items-end justify-center overflow-hidden border-b-2 border-[#b9c4d0] bg-[#e4eaf1]">{b.image_path ? <Photo path={b.image_path} alt={b.name} className="size-full" /> : <Elevation small building={b} apartments={apts} state={state} />}</div>
+      return <Link key={b.id} to={`/buildings/${b.id}`} className="panel flex flex-col overflow-hidden hover:border-control">
+        <div className="flex h-40 items-end justify-center overflow-hidden border-b-2 border-control bg-sky">{b.image_path ? <Photo path={b.image_path} alt={b.name} className="size-full" /> : <Elevation small building={b} apartments={apts} state={state} />}</div>
         <div className="p-4"><h2>{b.name}</h2><p className="text-muted">{[b.address, b.city].filter(Boolean).join(', ')}</p><p className="mt-2 font-medium">{t('occupancy_of', { n, total: apts.length })}</p></div></Link> })}</div>
       : <Panel><Empty>{q || archived !== 'live' ? t('no_results') : t('start_building')}</Empty></Panel>}
     {params.has('new') && isAdmin && <BuildingDialog onClose={id => id ? nav(`/buildings/${id}`) : setParams({})} />}</>

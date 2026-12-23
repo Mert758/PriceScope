@@ -62,7 +62,7 @@ export interface Backend {
   requestPasswordReset(email: string): Promise<void>
   setPassword(password: string): Promise<void>
   /** Hosted mode only: streams the answer of the AI assistant. */
-  askAI?(orgId: string, language: string, messages: { role: 'user' | 'assistant'; content: string }[]): Promise<{ text: string }>
+  askAI?(orgId: string, language: string, messages: { role: 'user' | 'assistant'; content: string }[]): Promise<{ text: string; used?: string[] }>
   /** Demo mode only. */
   demoAccounts?(): Promise<{ id: string; email: string; full_name: string }[]>
   demoReset?(): Promise<void>

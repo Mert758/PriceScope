@@ -8,7 +8,7 @@ export type UnitState = 'occupied' | 'vacant' | 'overdue'
 export function Elevation({ building, apartments, state, small }: { building: Building; apartments: Apartment[]; state: (a: Apartment) => UnitState; small?: boolean }) {
   const { t } = useApp()
   const floors = [...new Set(apartments.map(a => a.floor))].sort((a, b) => b - a)
-  const look: Record<UnitState, string> = { occupied: 'bg-[#cfe3d9] text-[#14553b]', vacant: 'bg-[#35496a] text-[#c4cfdf]', overdue: 'bg-[#f0b9a9] text-[#6d1f16]' }
+  const look: Record<UnitState, string> = { occupied: 'unit-lit', vacant: 'unit-dark', overdue: 'unit-late' }
   const text = { occupied: t('occupied'), vacant: t('vacant'), overdue: t('legend_overdue') }
   if (small) return <div aria-hidden className="flex flex-col gap-[3px] rounded-t-md bg-navy p-2 pb-0">
     {floors.map(f => <div key={f} className="flex justify-center gap-[3px]">{apartments.filter(a => a.floor === f).slice(0, 12).map(a => <i key={a.id} className={cx('h-3 w-2.5 rounded-[2px]', look[state(a)])} />)}</div>)}

@@ -11,7 +11,7 @@ export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Bool
 export function Button({ kind = 'plain', small, className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'primary' | 'plain' | 'danger' | 'ghost'; small?: boolean }) {
   return <button type="button" {...p} className={cx('inline-flex items-center justify-center gap-2 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-55',
     small ? 'min-h-8 px-2.5 text-[13.5px]' : 'min-h-10 px-3.5',
-    kind === 'primary' && 'bg-navy text-white hover:bg-navy-2', kind === 'plain' && 'border border-[#c6cfd9] bg-white hover:bg-ground',
+    kind === 'primary' && 'bg-action text-onaction hover:bg-action-2', kind === 'plain' && 'border border-control bg-surface hover:bg-ground',
     kind === 'danger' && 'bg-red text-white hover:bg-[#962b22]', kind === 'ghost' && 'text-blue hover:bg-blue-soft', className)} />
 }
 
@@ -29,7 +29,7 @@ export function Panel({ title, action, children, className, flush }: { title?: R
 }
 
 type Tone = 'green' | 'blue' | 'amber' | 'red' | 'grey'
-const tones: Record<Tone, string> = { green: 'bg-green-soft text-green', blue: 'bg-blue-soft text-[#235794]', amber: 'bg-amber-soft text-amber', red: 'bg-red-soft text-red', grey: 'bg-[#e9edf1] text-[#465468]' }
+const tones: Record<Tone, string> = { green: 'bg-green-soft text-green', blue: 'bg-blue-soft text-blue', amber: 'bg-amber-soft text-amber', red: 'bg-red-soft text-red', grey: 'bg-ground text-muted' }
 export const Badge = ({ tone, children }: { tone: Tone; children: ReactNode }) =>
   <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-semibold whitespace-nowrap', tones[tone])}><i className="size-1.5 rounded-full bg-current" />{children}</span>
 const toneOf: Record<string, Tone> = { s_paid: 'green', s_pending: 'blue', s_overdue: 'red', s_partial: 'amber', t_submitted: 'amber', t_under_review: 'blue', t_assigned: 'blue', t_in_progress: 'blue', t_completed: 'green',
@@ -78,7 +78,7 @@ export function DatePick({ label, value, onChange }: { label: string; value: str
 export const Filters = ({ children }: { children: ReactNode }) => <div className="no-print mb-4 flex flex-wrap items-center gap-2.5">{children}</div>
 export function Tabs({ value, onChange, items }: { value: string; onChange: (v: string) => void; items: [string, ReactNode][] }) {
   return <div role="tablist" className="no-print mb-5 flex gap-1 overflow-x-auto border-b border-line">{items.map(([v, l]) =>
-    <button key={v} role="tab" aria-selected={v === value} onClick={() => onChange(v)} className={cx('-mb-px border-b-2 px-3 py-2.5 font-semibold whitespace-nowrap -outline-offset-2', v === value ? 'border-navy text-ink' : 'border-transparent text-muted hover:text-ink')}>{l}</button>)}</div>
+    <button key={v} role="tab" aria-selected={v === value} onClick={() => onChange(v)} className={cx('-mb-px border-b-2 px-3 py-2.5 font-semibold whitespace-nowrap -outline-offset-2', v === value ? 'border-action text-ink' : 'border-transparent text-muted hover:text-ink')}>{l}</button>)}</div>
 }
 export const Facts = ({ items }: { items: [ReactNode, ReactNode][] }) => <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2">{items.filter(i => i[1] !== null && i[1] !== undefined && i[1] !== '').map(([k, v], i) =>
   <div key={i} className="contents"><dt className="text-muted">{k}</dt><dd className="min-w-0 break-words whitespace-pre-line">{v}</dd></div>)}</dl>
@@ -91,8 +91,8 @@ export function Photo({ path, alt, className }: { path: string; alt: string; cla
 export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null), { t } = useApp()
   useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close() }, [])
-  return <dialog ref={ref} aria-label={title} onCancel={e => { e.preventDefault(); onClose() }} className={cx('max-h-[92dvh] w-[calc(100%-1.5rem)] rounded-2xl bg-white p-0 shadow-xl', wide ? 'max-w-3xl' : 'max-w-xl')}>
-    <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-white px-5 py-3.5"><h2>{title}</h2>
+  return <dialog ref={ref} aria-label={title} onCancel={e => { e.preventDefault(); onClose() }} className={cx('max-h-[92dvh] w-[calc(100%-1.5rem)] rounded-2xl bg-surface p-0 shadow-xl', wide ? 'max-w-3xl' : 'max-w-xl')}>
+    <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-surface px-5 py-3.5"><h2>{title}</h2>
       <button type="button" aria-label={t('close')} onClick={onClose} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-ground"><X size={19} /></button></div>
     <div className="p-5">{children}</div>
   </dialog>
@@ -109,7 +109,7 @@ export function ask(t: T, question: string, action: string): Promise<boolean> {
 function Confirm({ t, question, action, end }: { t: T; question: string; action: string; end: (v: boolean) => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current!.showModal() }, [])
-  return <dialog ref={ref} onCancel={e => { e.preventDefault(); end(false) }} className="w-[calc(100%-1.5rem)] max-w-md rounded-2xl bg-white p-6 shadow-xl"><p className="mb-5 text-pretty">{question}</p>
+  return <dialog ref={ref} onCancel={e => { e.preventDefault(); end(false) }} className="w-[calc(100%-1.5rem)] max-w-md rounded-2xl bg-surface p-6 shadow-xl"><p className="mb-5 text-pretty">{question}</p>
     <div className="flex justify-end gap-2"><Button onClick={() => end(false)} autoFocus>{t('cancel')}</Button><Button kind="danger" onClick={() => end(true)}>{action}</Button></div></dialog>
 }
 

@@ -43,6 +43,14 @@ Without Supabase keys the app starts in **demo mode**: a real PostgreSQL databas
 - When a trial or subscription lapses, the fallback plan's limits apply and no data is removed.
 - PDF export uses the browser's "Save as PDF", which renders all five languages correctly.
 
+## Dark mode
+
+The moon button switches the app to a holographic control room; light mode keeps the classic layout. Everything on it is real: the ring around the core has one mark per apartment, the departments are the app's own working areas, and activity comes from the records.
+
+- **Commands** (Ctrl/Cmd+K) open records and pages, and answer questions such as "How much did Linden Court spend on repairs?" by calculation. With the AI connected, free questions go to it, and the steps shown follow the actual request.
+- **Decisions** are found by fixed rules (`src/lib/decisions.ts`). Nothing happens until someone approves.
+- To add a department, add an entry in `src/lib/system.ts`.
+
 ## Tests
 
     npm test                                        # access rules and business logic, in PostgreSQL

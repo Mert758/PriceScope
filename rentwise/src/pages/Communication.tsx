@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { db, type Announcement, type Notification } from '../lib/db'
 import { useApp, useOrg } from '../lib/session'
 import { useAct, useList, useRefs } from '../lib/hooks'
@@ -21,7 +21,7 @@ export function AnnouncementDialog({ initial, onClose }: { initial?: Values; onC
     save={async ({ apts, people, meeting_at, ...v }) => { await db.insert('announcements', { org_id: org.id, ...v, target_ids: apts ?? people ?? [], meeting_at: meeting_at ? f.fromLocal(meeting_at) : null }); nav('/announcements') }}><Note>{t('in_app_only')}</Note></FormDialog>
 }
 export function Announcements() {
-  const { t, f, org, role, profile, isAdmin } = useOrg(), refs = useRefs(), act = useAct(), [add, setAdd] = useState(false), q = useList('announcements', { eq: { org_id: org.id }, order: 'created_at', desc: true })
+  const { t, f, org, role, profile, isAdmin } = useOrg(), refs = useRefs(), act = useAct(), [params] = useSearchParams(), [add, setAdd] = useState(params.has('new')), q = useList('announcements', { eq: { org_id: org.id }, order: 'created_at', desc: true })
   if (q.error) return <Failed error={q.error} />
   if (q.isPending) return <Loading />
   const manager = role === 'manager', target = (a: Announcement) => a.audience === 'all' ? t('au_all') : a.audience === 'building' ? refs.bm.get(a.building_id!)?.name : a.audience === 'apartments' ? `${refs.bm.get(a.building_id!)?.name}: ${a.target_ids.map(i => refs.am.get(i)?.number).filter(Boolean).join(', ')}` : a.target_ids.map(i => refs.rm.get(i)?.full_name).filter(Boolean).join(', ')
@@ -29,7 +29,7 @@ export function Announcements() {
     {q.data.length ? <div className="grid max-w-3xl gap-4">{q.data.map(a => <article key={a.id} className={cx('panel p-5', a.kind === 'emergency' && 'border-red')}><div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-muted"><Status k={'a_' + a.kind} /><span>{f.dateTime(a.created_at)}</span>{manager && <span>{t('audience')}: {target(a)}</span>}</div>
       <h2>{a.title}</h2>{a.meeting_at && <p className="mt-1 font-semibold text-green">{f.dateTime(a.meeting_at)}</p>}<p className="mt-2 max-w-[70ch] whitespace-pre-line">{a.body}</p>
       {manager && (isAdmin || a.created_by === profile!.id) && <div className="mt-3"><Button small onClick={async () => { if (await ask(t, t('delete_confirm', { name: a.title }), t('delete'))) await act(() => db.remove('announcements', a.id), t('deleted')) }}>{t('delete')}</Button></div>}</article>)}</div> : <Panel><Empty>{t('no_announcements')}</Empty></Panel>}
-    {add && <AnnouncementDialog onClose={() => setAdd(false)} />}</>
+    {add && manager && <AnnouncementDialog onClose={() => setAdd(false)} />}</>
 }
 
 export function Messages() {

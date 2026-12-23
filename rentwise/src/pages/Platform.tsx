@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { db, type Plan } from '../lib/db'
 import { useApp } from '../lib/session'
+import { useTheme } from '../lib/theme'
 import { useAct, useList, useRpc } from '../lib/hooks'
 import { addMonths, monthsBetween, type Key } from '../lib/i18n'
 import { ask, Badge, Button, DataTable, Failed, Filters, Loading, PageHead, Panel, Pick, SearchBox, Status } from '../components/ui'
@@ -9,16 +10,17 @@ import { FormBody, FormDialog } from '../components/Form'
 import { Bars, Chart, EXPENSE } from '../components/charts'
 import { LogTable, PlanFacts, planPrice } from './Settings'
 
+const PlatformHero = lazy(() => import('./Command').then(m => ({ default: m.PlatformHero })))
 interface Org { id: string; name: string; country: string; status: string; is_demo: boolean; created_at: string; plan_id: string; subscription_status: string; trial_ends_at: string | null; current_period_end: string | null; requested_plan: string | null; effective_plan: string; buildings: number; apartments: number; members: number; last_activity: string | null }
 interface Overview { users: number; organisations: number; apartments: number; buildings: number; signups: { month: string; count: number }[]; orgs: Org[] }
 const features = ['advanced_reports', 'automation', 'ai_assistant', 'advanced_automation', 'advanced_permissions', 'exports', 'priority_support', 'multi_organisation', 'custom_integrations', 'dedicated_support'] as const
 
 export function PlatformHome() {
-  const { t, f } = useApp(), o = useRpc<Overview>('platform_overview', {}), plans = useList('plans', { order: 'sort' }), act = useAct()
+  const { t, f } = useApp(), o = useRpc<Overview>('platform_overview', {}), plans = useList('plans', { order: 'sort' }), act = useAct(), dark = useTheme() === 'dark'
   if (o.error) return <Failed error={o.error} />
   if (o.isPending || plans.isPending) return <Loading />
   const x = o.data, today = f.today()
-  return <><PageHead title={t('platform')} sub={t('privacy_note')} />
+  return <><PageHead title={t('platform')} sub={t('privacy_note')} />{dark && <Suspense fallback={null}><PlatformHero orgs={x.orgs} /></Suspense>}
     <section className="panel mb-4 grid grid-cols-2 lg:grid-cols-4">{(['organisations', 'users', 'buildings', 'apartments'] as const).map(k => <div key={k} className="px-5 py-4"><div className="text-[14px] text-muted">{t(k)}</div><div className="text-[24px] font-semibold">{f.num(x[k])}</div></div>)}</section>
     <div className="grid gap-4 lg:grid-cols-2"><Panel><Chart title={t('signups')} format={n => f.num(n)} series={[{ key: 'v', label: t('organisations'), color: EXPENSE }]} data={monthsBetween(addMonths(today, -11), today).map(m => ({ label: f.month(m, true), full: f.month(m), v: x.signups.find(y => y.month === m)?.count ?? 0 }))} /></Panel>
       <Panel title={t('subscriptions_by_plan')}><Bars format={n => f.num(n)} rows={(plans.data ?? []).map(p => ({ label: p.name, value: x.orgs.filter(y => y.effective_plan === p.id).length }))} /></Panel></div><PlatformSettings act={act} plans={plans.data ?? []} /></>

@@ -79,18 +79,21 @@ Deno.serve(async req => {
       } }),
   ]
 
+  const used = new Set<string>()   // which records were really read, shown to the user
+  const tracked = tools.map(x => ({ ...x, run: (...a: Parameters<typeof x.run>) => { used.add(x.name); return (x.run as (...b: any[]) => any)(...a) } }))
+
   try {
     const client = new Anthropic({ apiKey })
     const last = turns.at(-1), context = `Organisation: ${org.name}. Today: ${org.today}. Currency: ${org.currency}. Answer in ${languages[body.language] ?? 'English'} unless the question is in another language.`
     const message = await client.beta.messages.toolRunner({
-      model: 'claude-opus-5-6', max_tokens: 16000, max_iterations: 12, system, tools,
+      model: 'claude-opus-5-6', max_tokens: 16000, max_iterations: 12, system, tools: tracked,
       output_config: { effort: 'medium' },
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
       messages: [...turns.slice(0, -1).map((m: any) => ({ role: m.role, content: m.content })), { role: 'user', content: [{ type: 'text', text: context }, { type: 'text', text: last.content }] }],
     })
     if (message.stop_reason === 'refusal') return reply({ code: 'ai_declined' }, 422)
     const text = message.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim()
-    return text ? reply({ text }) : reply({ code: 'ai_failed' }, 502)
+    return text ? reply({ text, used: [...used] }) : reply({ code: 'ai_failed' }, 502)
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) { console.error('AI key rejected', e.status); return reply({ code: 'ai_not_configured' }, 503) }
     console.error('assistant failed', e instanceof Anthropic.APIError ? e.status : '', e instanceof Error ? e.message : e)

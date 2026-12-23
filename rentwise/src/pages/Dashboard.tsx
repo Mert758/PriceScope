@@ -37,7 +37,7 @@ function ManagerHome() {
       <section className="panel overflow-hidden">
         <div className="grid grid-cols-3 divide-x divide-line border-b border-line rtl:divide-x-reverse"><Fig label="buildings" value={f.num(x.buildings)} to="/buildings" /><Fig label="apartments" value={f.num(x.apartments)} to="/buildings" /><Fig label="occupied" value={f.num(x.occupied)} note={`${f.num(x.apartments - x.occupied)} ${t('vacant').toLocaleLowerCase()}`} to="/buildings" /></div>
         <div className="flex gap-3 overflow-x-auto px-4 pt-5 sm:px-5">{refs.live.slice(0, 8).map(b => { const apts = refs.apartments.filter(a => a.building_id === b.id), n = apts.filter(a => state(a) !== 'vacant').length
-          return <Link key={b.id} to={`/buildings/${b.id}`} className="group flex min-w-24 flex-1 flex-col justify-end"><div className="flex flex-1 items-end justify-center border-b-2 border-[#b9c4d0]"><div className="w-fit transition-transform group-hover:-translate-y-0.5"><Elevation small building={b} apartments={apts} state={state} /></div></div>
+          return <Link key={b.id} to={`/buildings/${b.id}`} className="group flex min-w-24 flex-1 flex-col justify-end"><div className="flex flex-1 items-end justify-center border-b-2 border-control"><div className="w-fit transition-transform group-hover:-translate-y-0.5"><Elevation small building={b} apartments={apts} state={state} /></div></div>
             <div className="py-3 text-center text-[14px]"><b className="block truncate font-semibold">{b.name}</b><span className="text-muted">{t('occupancy_of', { n, total: apts.length })}</span></div></Link> })}</div>
       </section>
       <section className="panel grid content-start overflow-hidden">

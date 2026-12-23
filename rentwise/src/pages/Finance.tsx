@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { db, type Charge, type Expense, type Payment, type Transaction } from '../lib/db'
 import { useOrg } from '../lib/session'
 import { useAct, useList, useRefs, type Refs } from '../lib/hooks'
@@ -57,7 +57,7 @@ export function ChargesTable({ rows, refs, hidePlace }: { rows: Charge[]; refs: 
 
 export function Finance() {
   const { tab = 'charges' } = useParams(), nav = useNavigate(), { t, f, org, has, isAdmin } = useOrg(), refs = useRefs(), today = f.today()
-  const [from, setFrom] = useState(addMonths(today, -2)), [to, setTo] = useState(monthEnd(today)), [b, setB] = useState(''), [st, setSt] = useState(''), [q, setQ] = useState(''), [open, setOpen] = useState<string | null>(null)
+  const [from, setFrom] = useState(addMonths(today, -2)), [to, setTo] = useState(monthEnd(today)), [b, setB] = useState(''), [params] = useSearchParams(), [st, setSt] = useState(params.get('status') ?? ''), [q, setQ] = useState(''), [open, setOpen] = useState<string | null>(params.has('new') ? 'expense' : null)
   const scope = { org_id: org.id, ...(b ? { building_id: b } : {}) }, ok = !!from && !!to
   const charges = useList('charge_balances', { eq: scope, gte: { due_date: from }, lte: { due_date: to }, order: 'due_date', desc: true }, { enabled: ok }), tx = useList('transactions', { eq: scope, gte: { occurred_on: from }, lte: { occurred_on: to }, order: 'occurred_on', desc: true }, { enabled: ok }), exp = useList('expenses', { eq: scope, gte: { spent_on: from }, lte: { spent_on: to }, order: 'spent_on', desc: true }, { enabled: ok })
   if (refs.error) return <Failed error={refs.error} />

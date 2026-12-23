@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { db, type Invitation, type Owner, type Resident, type Role, type Staff, type Table } from '../lib/db'
 import { useOrg } from '../lib/session'
 import { useAct, useList, useRefs } from '../lib/hooks'
@@ -25,8 +25,8 @@ function useMessage() {
 }
 
 export function People() {
-  const { tab = 'residents' } = useParams(), nav = useNavigate(), { t, org } = useOrg(), refs = useRefs(), staff = useList('staff', { eq: { org_id: org.id }, order: 'full_name' }), act = useAct(), message = useMessage()
-  const [q, setQ] = useState(''), [form, setForm] = useState<{ table: Table; row?: any } | null>(null)
+  const { tab = 'residents' } = useParams(), nav = useNavigate(), { t, org } = useOrg(), refs = useRefs(), staff = useList('staff', { eq: { org_id: org.id }, order: 'full_name' }), act = useAct(), message = useMessage(), [params] = useSearchParams()
+  const [q, setQ] = useState(''), [form, setForm] = useState<{ table: Table; row?: any } | null>(params.has('new') ? { table: 'residents' } : null)
   if (refs.error) return <Failed error={refs.error} />
   if (refs.loading) return <Loading />
   const hit = (...s: (string | null | undefined)[]) => s.join(' ').toLocaleLowerCase().includes(q.toLocaleLowerCase())

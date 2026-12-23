@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { db, type MaintenanceRequest, type RequestStatus } from '../lib/db'
 import { useOrg } from '../lib/session'
 import { useAct, useList, useRefs, type Refs } from '../lib/hooks'
@@ -18,7 +18,7 @@ export function RequestTable({ rows, refs }: { rows: MaintenanceRequest[]; refs:
   return <DataTable rows={rows} rowKey={r => r.id} empty={t('no_requests')} onRow={r => nav(`/maintenance/${r.id}`)} columns={[{ head: t('title'), cell: r => <><Link className="link" to={`/maintenance/${r.id}`}>{r.title}</Link><span className="block text-[13.5px] text-muted">{refs.place(r.building_id, r.apartment_id)}</span></> }, { head: t('category'), wide: true, cell: r => t(`c_${r.category}` as Key) }, { head: t('priority'), wide: true, cell: r => <Status k={'p_' + r.priority} /> }, { head: t('submitted_on'), wide: true, cell: r => <span className="whitespace-nowrap">{f.date(r.created_at)}</span> }, { head: t('status'), cell: r => <Status k={'t_' + r.status} /> }]} />
 }
 export function Maintenance() {
-  const { t, org, role } = useOrg(), refs = useRefs(), [q, setQ] = useState(''), [st, setSt] = useState('open'), [cat, setCat] = useState(''), [b, setB] = useState(''), [add, setAdd] = useState(false)
+  const { t, org, role } = useOrg(), refs = useRefs(), [q, setQ] = useState(''), [st, setSt] = useState('open'), [cat, setCat] = useState(''), [b, setB] = useState(''), [params] = useSearchParams(), [add, setAdd] = useState(params.has('new'))
   const all = useList('maintenance_requests', { eq: { org_id: org.id }, order: 'created_at', desc: true })
   if (refs.error || all.error) return <Failed error={refs.error ?? all.error} />
   if (refs.loading || all.isPending) return <Loading />
@@ -26,7 +26,7 @@ export function Maintenance() {
   const can = role === 'manager' ? refs.live.length > 0 : role === 'resident' && refs.leases.some(l => l.status === 'active')
   return <><PageHead title={t('maintenance')}>{can && <Button kind="primary" onClick={() => setAdd(true)}>{t('new_request')}</Button>}</PageHead>
     <Filters><SearchBox value={q} onChange={setQ} /><Pick label={t('status')} value={st} onChange={setSt} options={[['open', t('open_only')], ['', t('all')], ...statuses.map((s): [string, string] => [s, t(`t_${s}`)])]} /><Pick label={t('category')} value={cat} onChange={setCat} options={[['', t('category')], ...categories.map((c): [string, string] => [c, t(`c_${c}`)])]} />{refs.buildings.length > 1 && <Pick label={t('building')} value={b} onChange={setB} options={[['', t('all_buildings')], ...refs.buildings.map((x): [string, string] => [x.id, x.name])]} />}</Filters>
-    <Panel flush><RequestTable rows={rows} refs={refs} /></Panel>{add && <NewRequest refs={refs} onClose={() => setAdd(false)} />}</>
+    <Panel flush><RequestTable rows={rows} refs={refs} /></Panel>{add && can && <NewRequest refs={refs} onClose={() => setAdd(false)} />}</>
 }
 function NewRequest({ refs, onClose }: { refs: Refs; onClose: () => void }) {
   const { t, org, role } = useOrg(), nav = useNavigate(), manager = role === 'manager', homes = refs.leases.filter(l => l.status === 'active'), [b, setB] = useState(manager ? refs.live[0]?.id : homes[0]?.building_id)

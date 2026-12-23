@@ -74,6 +74,20 @@ const scenarios = {
     await go('/platform/plans'); await p.locator('section', { hasText: 'Starter' }).getByRole('button', { name: 'Edit' }).click(); await field('Building limit').fill('4'); await btn('Save').click(); await p.getByText('Up to 4 buildings').waitFor()
     await as('Grace Okafor'); await go('/reports'); await btn('Export CSV').waitFor(); await go('/settings/log'); await p.getByText('Subscription: Changed').first().waitFor()
   },
+  async dark({ p, as, go, btn, toast }) {
+    await btn('Switch to dark mode').click({ timeout: 45000 }); await as('Sofia Lindqvist'); await p.getByText('Live activity').waitFor()
+    const ask = async (text, key = 'Enter') => { await p.locator('#command').fill(text); await p.locator('#command').press(key) }
+    await ask('Which apartments have outstanding payments?'); await p.getByText('Departments consulted').waitFor(); await p.getByText('From your records, without AI').waitFor(); await btn('Close').click()
+    await ask('How much did Linden Court spend on repairs?'); await p.getByText('€3,720.00').waitFor(); await btn('Close').click()
+    await ask('qwxz blorb'); await p.getByText('I found no matching record').waitFor(); await btn('Close').click()
+    await ask('open Linden Court 103'); await p.getByRole('heading', { name: 'Apartment 103' }).waitFor()
+    await go('/departments'); const nodes = p.locator('div.relative > button'), n = await nodes.count(); ok(n >= 20, `at least 20 departments (${n})`)
+    for (let i = 0; i < n; i++) { await nodes.nth(i).click(); await p.locator('dialog[open]').getByRole('link').first().waitFor(); await btn('Close').click() }
+    await go('/decisions'); const open = async () => Number((await p.getByText(/decisions waiting/).innerText()).split(' ')[0]), before = await open()
+    await btn('Approve').click(); await toast('Saved'); await p.waitForTimeout(500); ok(await open() === before - 1, 'approving settles the decision'); await go('/maintenance'); await p.locator('tr', { hasText: 'No hot water since this morning' }).getByText('Assigned').waitFor()
+    await go('/decisions'); await btn('Reject').click(); await toast('Rejected'); await p.reload(); await p.getByText(/decisions waiting/).waitFor(); ok(await open() === before - 2, 'a rejected decision stays away after a reload')
+    await go('/'); await btn('Collapse menu').click(); await btn('Switch to light mode').click(); await p.getByRole('heading', { name: 'Hello, Sofia' }).waitFor(); ok(await p.getByRole('link', { name: 'Decision center' }).count() === 0, 'light mode is unchanged')
+  },
   async workspace({ p, go, field, btn, toast }) {
     await btn('Start with an empty workspace').click({ timeout: 45000 }); await field('Full name').fill('Deniz Test'); await field('E-mail').fill('deniz@test.example'); await btn('Create account').click()
     await field('Organisation name').fill('Test Sitesi'); await field('Currency').selectOption('TRY'); await field('Time zone').selectOption('Europe/Istanbul'); await btn('Create').click(); await p.getByText('Add your first building').waitFor()
