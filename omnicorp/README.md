@@ -1,0 +1,82 @@
+# OmniCorp AI
+
+**One Command. An Entire Company.** Tek bir komutu 20 departmana dağıtan, bağımlılık sırasına göre çalıştıran, çelişkileri bulan ve tek rapor üreten şirket işletim sistemi.
+
+PriceScope'tan tamamen bağımsızdır: kendi klasörü, kendi veritabanı ve kendi paketleri vardır.
+
+## Nasıl çalışır?
+
+1. Komut yazılır (İngilizce veya Türkçe). Kural motoru amacı, bütçe, ülke, süre gibi bilgileri ve ilgili departmanları belirler.
+2. Her departman için görev ve bağımlılıklar oluşur. Bağımsız görevler paralel çalışır.
+3. Her departman kendi kayıt defterini (ör. Finans: aylık defter, Satış: fırsatlar), diğer departmanların bulgularını ve şirket belgelerini kullanır.
+4. Kalite kontrolü eksik bilgi, çelişen rakam, tekrar ve dayanaksız AI sayılarını işaretler. Pazarlama ile Finans bütçede anlaşamazsa ek açıklama görevi açılır; çözülmezse karar size sorulur.
+5. Sonuç tek rapordur (PDF ve DOCX). Her bulgunun kaynağı yazılıdır: verinizden, hesaplanmış, belge, varsayım, genel öneri veya AI.
+
+| Klasör | İçerik |
+|---|---|
+| `src/` | Arayüz: React, TypeScript, Tailwind |
+| `supabase/functions/_shared/engine/` | Kural motoru ve 20 departman. Sunucu ve arayüz aynı kodu kullanır |
+| `supabase/functions/` | `orchestrator` (iş akışı), `knowledge` (belgeler), `ai` (model bağlantısı) |
+| `supabase/migrations/` | Tablolar, satır düzeyi güvenlik, yetkiler |
+| `tests/` | Motor testleri ve gerçek veritabanıyla entegrasyon testleri |
+
+## Bilgisayarda çalıştırma
+
+Gerekenler: Node.js 22.18+ ve Docker.
+
+```bash
+cd omnicorp
+npm install
+npm run db:start                                   # ANON_KEY değerini yazar
+cp .env.example .env.local                         # VITE_SUPABASE_ANON_KEY alanını doldurun
+cp supabase/functions/.env.example supabase/functions/.env
+npm run functions                                  # ayrı bir terminalde
+npm run dev                                        # http://localhost:5173
+```
+
+Hesap açın ve **Open the demo company** ile kurgusal NOVATECH şirketini deneyin.
+
+## Yayınlama
+
+1. supabase.com'da **yeni** bir proje açın (PriceScope projesini kullanmayın).
+2. `npx supabase login`, `npx supabase link --project-ref <ref>`, `npx supabase db push`, `npx supabase functions deploy`
+3. Authentication ayarlarında **Confirm email** açık olsun. Davetler e-posta adresine göre çalışır; bu ayar kapalıysa biri başkasının adresiyle kayıt olup daveti kabul edebilir.
+4. Authentication → URL Configuration: sitenizin adresini ekleyin.
+5. `.env.local` dosyasına yeni projenin adresini ve anon anahtarını yazın, `npm run build` çalıştırın, `dist/` klasörünü herhangi bir statik sunucuya yükleyin.
+6. `npx supabase secrets set APP_ORIGIN=https://siteniz.com`
+
+## Ortam değişkenleri
+
+| Değişken | Yer | Açıklama |
+|---|---|---|
+| `VITE_SUPABASE_URL` | `.env.local` | Proje adresi (herkese açık) |
+| `VITE_SUPABASE_ANON_KEY` | `.env.local` | Anon anahtarı (herkese açık). Service role anahtarını asla buraya yazmayın |
+| `APP_ORIGIN` | Supabase secrets | Fonksiyonları çağırabilecek site. Boşsa her site |
+| `ALLOW_PRIVATE_AI_ENDPOINTS` | Supabase secrets | `true` ise AI adresi yerel ağda olabilir. Yalnızca her şeyi kendiniz barındırıyorsanız açın |
+
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` ve `SUPABASE_SERVICE_ROLE_KEY` fonksiyonlara Supabase tarafından verilir.
+
+## Yerel AI modeli (isteğe bağlı)
+
+AI settings sayfasında Ollama adresini ve model adını girin, bağlantıyı kontrol edin, AI'yı açın. Supabase bulutu bilgisayarınızdaki `localhost` adresine ulaşamaz; güvenli bir tünel veya kendi sunucunuz gerekir. Yerelde Docker ile çalışırken adres genellikle `http://host.docker.internal:11434` olur.
+
+- 20 departman tek modeli, farklı talimatlarla kullanır. Net komutlarda departman seçimi için modele sorulmaz; aynı soru önbellekten yanıtlanır.
+- Hesaplamaları her zaman kurallar yapar. AI yalnızca yorum ekler; girdide olmayan sayılar işaretlenir.
+- Model kapalıysa veya hata verirse iş kural tabanlı sürer ve rapor bunu yazar.
+
+## Testler
+
+```bash
+npm test                  # motor (veritabanı gerekmez)
+npm run test:integration  # db:start ve functions çalışırken
+npm run build             # tip kontrolü ve derleme
+```
+
+## Bilinen sınırlar
+
+- **Dış işlemler yapılmaz.** E-posta, ödeme, satın alma, yayınlama için onay kaydı tutulur; bir servise bağlı değildir, onaydan sonra adımı siz yaparsınız.
+- **İnternette araştırma yapılmaz.** Pazar bilgisi yalnızca kayıtlarınızdan ve belgelerinizden gelir.
+- Arayüz ve raporlar İngilizcedir; komutlar İngilizce ve Türkçe anlaşılır.
+- Para birimleri çevrilmez. Farklı para birimi yazılırsa tutar size sorulur.
+- Taranmış (resim) PDF'ler okunmaz. PDF çıktısı Latin, Kiril ve Yunan harflerini destekler; Çince ve Japonca için DOCX kullanın.
+- Hukuk ve vergi çıktıları kontrol listesidir; uzman incelemesi gerekir.

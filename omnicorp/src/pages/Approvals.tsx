@@ -1,0 +1,16 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Button, deptName, Empty, Field, Load, Page, Section, Status } from "../components/ui.tsx";
+import { supabase, useAction, useApp, useRows } from "../lib/app.tsx";
+import { call } from "../lib/supabase.ts";
+import type { Approval } from "../lib/types.ts";
+export default function Approvals() {
+  const { time } = useApp(), q = useRows<Approval[]>(["approvals", "all"], (c) => supabase.from("approvals").select("*").eq("company_id", c).order("created_at", { ascending: false }).limit(200), { every: 8000 });
+  return <Page title="Approvals" intro="Departments prepare. You decide. Nothing leaves the company, costs money or is deleted without a person's approval."><Load q={q} what="approval requests">{(all) => { const open = all.filter((a) => a.status === "pending"), old = all.filter((a) => a.status !== "pending"); return <><Section title="Waiting for a decision">{open.length ? <div className="space-y-5">{open.map((a) => <Request key={a.id} a={a} />)}</div> : <Empty title="Nothing to decide">Requests appear here when a command asks for an outside action or runs with your review.</Empty>}</Section>{!!old.length && <Section title="Decided"><ul className="divide-y divide-line">{old.map((a) => <li key={a.id} className="flex justify-between gap-5 py-3"><div><p className="font-medium">{a.title}</p><p className="max-w-prose text-soft">{a.outcome}{a.decision_note && ` Note: ${a.decision_note}`}</p></div><div className="text-right"><Status value={a.status} /><p className="whitespace-nowrap text-sm text-soft">{time(a.decided_at!)}</p></div></li>)}</ul></Section>}</>; }}</Load></Page>;
+}
+function Request({ a }: { a: Approval }) {
+  const { canManage, time } = useApp(), [note, setNote] = useState(""), decide = useAction((approve: boolean) => call<{ outcome: string }>("orchestrator", { action: "decide_approval", approval_id: a.id, approve, note }), { done: (r) => r.outcome });
+  return <article className="rounded-md border border-line p-5"><div className="flex flex-wrap justify-between gap-2"><h3 className="text-lg font-semibold">{a.title}</h3><span className="text-sm text-soft">{time(a.created_at)}</span></div>
+    <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-[11rem_1fr]"><dt className="text-soft">Department</dt><dd>{a.department_id ? deptName(a.department_id) : "Requested by a member"}</dd><dt className="text-soft">Reason</dt><dd className="max-w-prose">{a.reason}</dd><dt className="text-soft">Supporting information</dt><dd className="max-w-prose"><ul className="space-y-1">{a.supporting.map((s, i) => <li key={i}>{s}</li>)}</ul>{a.command_id && <Link className="link" to={`/commands/${a.command_id}`}>Open the command</Link>}</dd><dt className="text-soft">Consequences</dt><dd className="max-w-prose">{a.consequences}</dd></dl>
+    {canManage ? <div className="mt-4"><Field label="Note (optional)"><input className="input" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></Field><div className="mt-3 flex gap-2"><Button kind="primary" busy={decide.isPending} onClick={() => decide.mutate(true)}>Approve</Button><Button kind="danger" disabled={decide.isPending} onClick={() => decide.mutate(false)}>Reject</Button></div></div> : <p className="mt-4 text-soft">Owners, admins and managers can decide.</p>}</article>;
+}

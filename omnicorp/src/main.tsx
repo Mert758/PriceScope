@@ -1,0 +1,15 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Component, type ReactNode, StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { HashRouter } from "react-router-dom";
+import { Root } from "./App.tsx";
+import "./index.css";
+import { ToastProvider } from "./lib/app.tsx";
+
+class Guard extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  render() { return this.state.error ? <div className="p-10"><h1 className="text-xl font-semibold">This page stopped working</h1><p className="mt-2">{this.state.error.message}</p><button className="link mt-4" onClick={() => location.reload()}>Reload the page</button></div> : this.props.children; }
+}
+const client = new QueryClient({ defaultOptions: { queries: { staleTime: 5000, retry: 1 } } });
+createRoot(document.getElementById("root")!).render(<StrictMode><Guard><QueryClientProvider client={client}><ToastProvider><HashRouter><Root /></HashRouter></ToastProvider></QueryClientProvider></Guard></StrictMode>);

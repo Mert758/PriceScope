@@ -1,0 +1,20 @@
+import type { ReportContent } from "@engine/report.ts";
+import type { Company, DepartmentOutput, Params } from "@engine/types.ts";
+export type Role = "owner" | "admin" | "manager" | "member" | "viewer";
+export type TaskStatus = "pending" | "analyzing" | "in_progress" | "waiting" | "under_review" | "needs_approval" | "completed" | "failed" | "cancelled";
+export type Priority = "low" | "normal" | "high" | "urgent";
+export interface CompanyRow extends Company { id: string; time_zone: string; is_demo: boolean; created_at: string }
+export interface Command { id: string; project_id: string | null; text: string; intent: string; outcome: string; params: Params; priority: Priority; deadline: string | null; mode: "auto" | "review" | "plan_only"; status: "planned" | "running" | "completed" | "failed" | "cancelled"; engine: "rules" | "rules+ai"; error: string | null; created_by: string | null; created_at: string; completed_at: string | null; plan: { label: string; confidence: number; actions: string[]; skipped: { slug: string; reason: string }[]; reasons: Record<string, string> } }
+export interface Task { id: string; number: number; command_id: string; project_id: string | null; department_id: number; kind: "work" | "clarification"; title: string; description: string; priority: Priority; status: TaskStatus; review_status: string; review_notes: { type: string; text: string }[]; revision_note: string; stage: number; deadline: string | null; error: string | null; created_at: string; started_at: string | null; completed_at: string | null }
+export interface Step { id: number; task_id: string; position: number; title: string; status: "pending" | "done" | "skipped" | "failed"; detail: string }
+export interface Dep { task_id: string; depends_on: string }
+export interface DeptReport { id: string; task_id: string; command_id: string; department_id: number; output: DepartmentOutput; confidence: number; engine: string; created_at: string }
+export interface Shared { id: number; command_id: string; source_task_id: string; from_department: number; to_department: number | null; kind: "request" | "finding" | "correction"; content: string; created_at: string }
+export interface ConflictRow { id: string; figure: string; label: string; status: "clarifying" | "resolved" | "needs_decision"; resolution: string; positions: { department_id: number; task_id: string; value: number; unit: string }[] }
+export interface Report { id: string; command_id: string | null; type: string; title: string; content: ReportContent; engine: string; created_at: string }
+export interface Approval { id: string; command_id: string | null; task_id: string | null; department_id: number | null; kind: string; title: string; reason: string; supporting: string[]; consequences: string; status: "pending" | "approved" | "rejected"; outcome: string; decision_note: string; decided_at: string | null; created_at: string }
+export interface Project { id: string; name: string; description: string; status: "active" | "on_hold" | "completed" | "cancelled"; deadline: string | null; created_at: string }
+export interface Doc { id: string; name: string; folder: string; category: string; tags: string[]; size_bytes: number; storage_path: string | null; allowed_departments: number[] | null; status: "processing" | "ready" | "failed"; error: string | null; char_count: number; created_at: string }
+export interface Config { department_id: number; enabled: boolean; default_priority: Priority; instructions: string; share_findings: boolean; use_knowledge: boolean }
+export interface AiConfigRow { enabled: boolean; provider: "ollama" | "openai_compatible"; endpoint: string; model: string; temperature: number; max_context_chars: number; cache_enabled: boolean; cache_hours: number; hardware_gb: number | null; has_key: boolean; status: string; status_message: string; status_checked_at: string | null }
+export interface Log { id: number; actor_id: string | null; department_id: number | null; action: string; entity: string; entity_id: string | null; message: string; created_at: string }

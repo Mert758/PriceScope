@@ -1,0 +1,38 @@
+@import "tailwindcss";
+@import "@fontsource-variable/schibsted-grotesk";
+
+@theme {
+  --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --color-navy: #0a1a33;
+  --color-navy-2: #12294d;
+  --color-navy-3: #24406d;
+  --color-mist: #a9bad6;
+  --color-ink: #13233f;
+  --color-soft: #55657f;
+  --color-line: #dbe2ec;
+  --color-wash: #f3f6fa;
+  --color-blue: #1f5eff;
+  --color-blue-2: #174ad0;
+  --color-tint: #e8efff;
+  --color-green: #14784a;
+  --color-green-tint: #e3f4eb;
+  --color-amber: #8a5300;
+  --color-amber-tint: #fff1d8;
+  --color-red: #b3261e;
+  --color-red-tint: #fdeae8;
+}
+@layer base {
+  html { color: var(--color-ink); background: #fff; font-size: 15px; }
+  h1, h2, h3 { text-wrap: balance; }
+  button, [role="button"], select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; border-radius: 4px; }
+  .dark-area :focus-visible { outline-color: #8fb0ff; }
+}
+@layer components {
+  .input { @apply w-full rounded-md border border-line bg-white px-3 py-2 text-ink placeholder:text-soft/70 disabled:bg-wash; }
+  .link { @apply text-blue underline-offset-2 hover:underline; }
+}
+@keyframes working { 50% { opacity: .35; } }
+.working { animation: working 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
