@@ -9,7 +9,7 @@
 
   const mrrOf = a => a.status !== 'active' || a.comp ? 0 : a.cycle === 'yearly' ? a.amount / 12 : PS.chargeFor(a);
 
-  const TABS = [['overview','dash'],['requests','doc'],['customers','users'],['payments','card'],['payout','store'],['pricing','tag'],['contact','bell'],['settings','gear']];
+  const TABS = [['overview','dash'],['requests','doc'],['customers','users'],['payments','card'],['payout','store'],['pricing','tag'],['codes','tag'],['news','bell'],['health','refresh'],['contact','bell'],['settings','gear']];
   const DAY = 864e5;
   const monthKey = ts => { const d = new Date(ts); return d.getFullYear() * 12 + d.getMonth(); };
   const ibanOk = v => { const x = v.replace(/\s+/g, '').toUpperCase(); if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(x)) return false;
@@ -148,6 +148,26 @@
     </div>`;
   };
 
+  V.codes = (pr, accs, pays, c, D) => `<h1 style="font-size:32px">${t('adm.codes')}</h1><p class="mut">${t('x.ad.codesP')}</p>
+    <div class="grid g2" style="align-items:start"><form class="card" id="cdForm" novalidate><h3>${t('x.ad.codeNew')}</h3>
+      <label for="cd_code">${t('x.code')}</label><input id="cd_code" name="code" maxlength="30" autocomplete="off" style="text-transform:uppercase" placeholder="WELCOME20">
+      <div class="grid g2" style="gap:0 12px"><div><label for="cd_pct">${t('adm.lo.pct')}</label><input id="cd_pct" name="pct" type="number" min="1" max="90" value="20"></div><div><label for="cd_m">${t('adm.lo.months')}</label><input id="cd_m" name="months" type="number" min="1" max="24" value="3"></div>
+      <div><label for="cd_x">${t('x.ad.max')}</label><input id="cd_x" name="max" type="number" min="0" value="0"></div><div><label for="cd_e">${t('x.ad.until')}</label><input id="cd_e" name="expires" type="date"></div></div>
+      <div class="err" role="alert"></div><button class="btn p" type="submit">${t('save')}</button></form>
+    <div class="card"><h3>${t('adm.codes')}</h3><div class="scroll"><table class="stack"><tbody>${D.codes.map(x => `<tr><td><code><strong>${esc(x.code)}</strong></code></td><td>−${PS.num(x.pct, x.pct % 1 ? 1 : 0)}% × ${x.months}</td><td>${x.uses} / ${x.max || '∞'}</td><td class="small">${x.expires ? PS.date(x.expires) : '–'}</td>
+      <td><span class="tag ${x.active ? '' : 'r'}">${t(x.active ? 'x.ad.on' : 'x.ad.off')}</span></td><td><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-cdt="${esc(x.code)}">${t(x.active ? 'x.ad.turnOff' : 'x.ad.turnOn')}</button><button class="btn sm" data-cdd="${esc(x.code)}" aria-label="${t('delete')} ${esc(x.code)}">×</button></div></td></tr>`).join('') || `<tr><td class="mut">${t('x.none')}</td></tr>`}</tbody></table></div></div></div>`;
+  V.news = (pr, accs, pays, c, D) => { const n = D.news; return `<h1 style="font-size:32px">${t('adm.news')}</h1><p class="mut">${t('x.ad.newsP')}</p>
+    <form class="card" id="nwForm" style="max-width:640px"><label for="nw_t">${t('x.ad.text')}</label><textarea id="nw_t" name="text" rows="3" maxlength="400">${esc(n.text || '')}</textarea>
+      <div class="grid g2" style="gap:0 12px"><div><label for="nw_l">${t('x.ad.kind')}</label><select id="nw_l" name="level"><option value="info">${t('x.ad.info')}</option><option value="warn" ${n.level === 'warn' ? 'selected' : ''}>${t('x.ad.warn')}</option></select></div><div><label for="nw_u">${t('x.ad.until')}</label><input id="nw_u" name="until" type="date" value="${n.until ? new Date(n.until).toISOString().slice(0, 10) : ''}"></div></div>
+      <label class="row" style="font-weight:600;gap:8px"><input type="checkbox" name="on" ${n.on ? 'checked' : ''} style="width:20px;min-height:20px"> ${t('x.ad.show')}</label><button class="btn p" type="submit" style="margin-top:12px">${t('save')}</button></form>`; };
+  V.health = (pr, accs, pays, c, D) => { const h = D.health; if (!h) return `<h1 style="font-size:32px">${t('adm.health')}</h1><div class="notice">${t('x.e.live_only')}</div>`;
+    const last = h.runs[0], company = id => accs.find(a => a.id === id)?.company || t('x.ad.own'), k = (v, l, bad) => `<div class="card kpi"><div class="v ${bad ? 'up' : ''}">${v}</div><div class="l">${l}</div></div>`;
+    const tb = (cols, rows) => `<div class="scroll"><table><thead><tr>${cols.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length}" class="mut">${t('x.none')}</td></tr>`}</tbody></table></div>`;
+    return `<h1 style="font-size:32px">${t('adm.health')}</h1><div class="grid kpis">${k(last ? PS.dt(last.t) : '–', t('x.ad.lastRun'), !last)}${k(PS.num(h.links), t('x.ad.links'))}${k(h.links ? PS.num((h.links - h.bad) / h.links * 100, 0) + '%' : '–', t('x.ad.okRate'), h.links && h.bad / h.links > .3)}${k(D.payment.paddle?.enabled ? '✓' : '–', 'Paddle')}${k(D.chan?.email ? '✓' : '–', t('x.ad.email'))}${k(D.chan?.push ? '✓' : '–', t('push.h'))}</div>
+    <div class="card" style="margin-top:20px"><h3>${t('x.ad.runs')}</h3>${tb([t('adm.date'), t('adm.kind'), t('adm.customers'), t('x.ad.checked'), t('x.ad.found'), t('x.chg'), t('x.ad.errs'), t('x.ad.secs')], h.runs.map(r => [PS.dt(r.t), t(r.kind === 'manual' ? 'x.ad.manual' : 'x.ad.sched'), r.accounts, r.checked, r.found, r.changes, r.errors ? `<span class="tag r">${r.errors}</span>` : 0, r.end ? PS.num((r.end - r.t) / 1000, 0) : '–']))}</div>
+    <div class="card" style="margin-top:20px"><h3>${t('x.ad.errH')}</h3>${tb([t('adm.date'), t('co.company'), t('col.status'), t('x.ad.reason')], h.errors.map(e => [PS.dt(e.t), esc(company(e.account_id)), `<span class="tag r">${t('x.st.' + e.status)}</span>`, `<span class="small">${esc(e.error)}</span>`]))}</div>
+    <div class="card" style="margin-top:20px"><h3>${t('x.t.log')}</h3>${tb([t('adm.date'), t('x.t.who'), t('x.t.what')], h.audit.map(l => [PS.dt(l.ts), esc(l.actor), esc(PS.auditText(l))]))}</div>`; };
+
   const payTable = (pays, pr) => pays.length ? `<div class="scroll"><table class="stack"><thead><tr><th>${t('adm.date')}</th><th>${t('co.company')}</th><th>${t('co.plan')}</th><th>${t('cycle')}</th><th>${t('adm.kind')}</th><th class="n">${t('bill.amount')}</th></tr></thead><tbody>
     ${pays.map(p => `<tr><td>${PS.dt(p.ts)}</td><td>${esc(p.company)}</td><td>${t('plan.' + p.plan)}</td><td>${t('cycle.' + p.cycle)}</td><td>${t('adm.k.' + p.kind)}</td><td class="n">${PS.money(p.amount, p.currency)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="mut">${t('adm.noPay')}</p>`;
 
@@ -169,6 +189,7 @@
           <div><label for="p_${p.id}">${t('adm.prodLimit')}</label><input id="p_${p.id}" name="p_${p.id}" type="number" min="1" value="${p.products}"></div>
           <div><label for="c_${p.id}">${t('adm.compLimit')}</label><input id="c_${p.id}" name="c_${p.id}" type="number" min="1" value="${p.competitors}"></div>
         </div>
+        <label for="t_${p.id}">${t('x.ad.members')}</label><input id="t_${p.id}" name="t_${p.id}" type="number" min="1" max="1000" value="${PS.teamLimit(p)}">
         <label for="f_${p.id}">${t('adm.freq')}</label><select id="f_${p.id}" name="f_${p.id}">${['daily','hourly','15min'].map(f => `<option value="${f}" ${p.freq === f ? 'selected' : ''}>${t('pf.freq.' + f)}</option>`).join('')}</select>
         <div style="margin-top:10px">${PS.FEATURES.map(f => `<label class="row" style="font-weight:400;gap:8px;margin:6px 0"><input type="checkbox" name="x_${p.id}_${f}" ${PS.has(p, f) ? 'checked' : ''} style="width:20px;min-height:20px"> ${t('adm.feat.' + f)}</label>`).join('')}</div>
         <label for="e_${p.id}">${t('adm.extras')}</label><textarea id="e_${p.id}" name="e_${p.id}" rows="3" placeholder="${t('adm.extrasPh')}">${PS.esc((p.extras || []).join('\n'))}</textarea>
@@ -205,7 +226,7 @@
   V.customers = (pr, accs) => `<h1 style="font-size:32px">${t('adm.customers')}</h1>
     <input id="custQ" placeholder="${t('adm.search')}" aria-label="${t('adm.search')}" style="max-width:360px;margin-bottom:14px">
     <div class="card"><div class="scroll"><table class="stack" id="custTbl"><thead><tr><th>${t('co.company')}</th><th>${t('co.email')}</th><th>${t('co.plan')}</th><th>${t('cycle')}</th><th class="n">${t('bill.amount')}</th><th>${t('bill.status')}</th><th>${t('adm.joined')}</th><th></th></tr></thead><tbody>
-    ${accs.map(a => `<tr data-q="${esc((a.company + ' ' + a.email).toLowerCase())}"><td><strong>${esc(a.company)}</strong><div class="tiny mut">${esc(a.name)}</div>${a.payMethod === 'transfer' ? `<span class="tag">${t('pay.mTransfer')} · ${PS.payRef(a)}</span>` : ''}${a.launch ? ` <span class="tag">🎉 −${a.launch.pct}% · ${PS.date(a.launch.until)}</span>` : ''}
+    ${accs.map(a => `<tr data-q="${esc((a.company + ' ' + a.email).toLowerCase())}"><td><strong>${esc(a.company)}</strong><div class="tiny mut">${esc(a.name)}${a.team > 1 ? ' · 👥 ' + a.team : ''}</div>${a.payMethod === 'transfer' ? `<span class="tag">${t('pay.mTransfer')} · ${PS.payRef(a)}</span>` : ''}${a.launch ? ` <span class="tag">🎉 −${a.launch.pct}% · ${PS.date(a.launch.until)}</span>` : ''}
         ${a.startup ? `<div class="stadm"><span class="tag ${a.startup.status === 'pending' ? 'r' : ''}">🚀 ${t('adm.su.' + a.startup.status)}</span>
           <div class="tiny mut">${t('co.stFounded')}: ${esc(a.startup.founded || '')} · ${esc(a.startup.regNo || '')}${a.startup.proofUrl ? ` · <a href="${esc(a.startup.proofUrl)}" target="_blank" rel="noopener noreferrer">${t('adm.su.proof')}</a>` : ''}</div>
           ${a.startup.status !== 'approved' ? `<button class="btn sm p" data-sua="${a.id}" data-ok="1">${t('adm.su.approve')}</button>` : ''}${a.startup.status !== 'rejected' ? ` <button class="btn sm" data-sua="${a.id}" data-ok="0">${t('adm.su.reject')}</button>` : ''}</div>` : ''}</td><td class="small">${esc(a.email)}</td>
@@ -249,7 +270,8 @@
     const accs = all.filter(a => !a.comp); // the admin's own free account is not a customer
     const adminUser = await PS.api.adminUser().catch(() => '');
     const pdSaved = !!(await PS.api.getAdmin('paddle').catch(() => ({})))?.apiKey;
-    const D = { accs, reqs, stats, limits, payout, payment, adminUser, pdSaved };
+    const [codes, news, health, chan] = await Promise.all([atab === 'codes' ? PS.api.listCodes() : [], atab === 'news' ? PS.api.getNews() : {}, atab === 'health' ? PS.api.health() : null, atab === 'health' ? PS.api.channels().catch(() => null) : null]);
+    const D = { codes, news, health, chan, accs, reqs, stats, limits, payout, payment, adminUser, pdSaved };
     PS.currency = pr.currency;
     const badge = { requests: reqs.filter(r => r.status === 'open').length, overview: warnings(D).filter(w => w[0] === 'r').length };
     root().innerHTML = head() + `<div class="shell"><nav class="side" aria-label="admin">${TABS.map(([k, ic]) => `<button data-at="${k}" class="${atab === k ? 'on' : ''}">${PS.icon[ic]}<span>${t('adm.' + k)}</span>${badge[k] ? `<span class="cnt">${badge[k]}</span>` : ''}</button>`).join('')}</nav>
@@ -315,7 +337,7 @@
       f.addEventListener('submit', async e => { e.preventDefault();
         const np = { v: 2, rev: pr.rev || 3, country: { enabled: f.ct_on.checked, code: /^[A-Za-z]{2}$/.test(f.ct_code.value.trim()) ? f.ct_code.value.trim().toUpperCase() : 'TR', pct: Math.min(50, Math.max(0, Math.round((+f.ct_pct.value || 0) * 2) / 2)) }, launch: { enabled: f.lo_on.checked, pct: Math.min(90, Math.max(1, Math.round(+f.lo_pct.value || 15))), months: Math.min(12, Math.max(1, Math.round(+f.lo_m.value || 3))), limit: Math.max(0, Math.round(+f.lo_lim.value || 0)) }, startup: { enabled: f.su_on.checked, plan: f.su_plan.value, monthly: Math.max(0, +f.su_m.value || 0), maxMonths: Math.min(120, Math.max(1, Math.round(+f.su_max.value || 24))) }, currency: (f.cur.value || '$').trim(), trialDays: Math.min(90, Math.max(0, Math.round(+f.trial.value || 0))), compareAdd: Math.max(0, +f.was.value || 0),
           plans: pr.plans.map(p => ({ ...p, monthly: Math.max(0, +f['m_' + p.id].value || 0), yearly: Math.max(0, +f['y_' + p.id].value || 0),
-            products: +f['p_' + p.id].value || p.products, competitors: +f['c_' + p.id].value || p.competitors, freq: f['f_' + p.id].value,
+            products: +f['p_' + p.id].value || p.products, competitors: +f['c_' + p.id].value || p.competitors, members: Math.max(1, +f['t_' + p.id].value || PS.teamLimit(p)), freq: f['f_' + p.id].value,
             features: Object.fromEntries(PS.FEATURES.map(x => [x, f['x_' + p.id + '_' + x].checked])), extras: f['e_' + p.id].value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12).map(x => x.slice(0, 120)), recommended: f.rec.value === p.id })) };
         try{ await PS.api.savePricing(np); PS.toast(t('adm.pricesSaved')); draw(); }catch{ PS.toast(t('err.save')); } });
       el.querySelector('#prReset').addEventListener('click', async () => { if (await PS.confirm(t('adm.resetPrices'), t('adm.resetQ'))){ await PS.api.savePricing(JSON.parse(JSON.stringify(PS.DEFAULT_PRICING))); draw(); } });
@@ -334,6 +356,17 @@
       const a = accs.find(x => x.id === b.dataset.rm); if (!a) return;
       if (!(await PS.confirm(t('delete') + ': ' + a.company, t('adm.delQ2', {c: a.company, e: a.email})))) return;
       try{ await PS.api.adminDelete(a.id); }catch{ PS.toast(t('err.save')); } draw(); }));
+    // discount codes
+    const cdSave = async c => { try{ await PS.api.saveCode(c); PS.toast(t('saved')); }catch{ PS.toast(t('err.save')); } draw(); };
+    el.querySelector('#cdForm')?.addEventListener('submit', e => { e.preventDefault(); const f = e.target, code = f.code.value.trim().toUpperCase(), pct = +f.pct.value, months = Math.round(+f.months.value), er = f.querySelector('.err');
+      if (!/^[A-Z0-9_-]{3,30}$/.test(code)) return er.textContent = t('x.ad.codeErr'); if (!(pct > 0 && pct <= 90) || !(months >= 1 && months <= 24)) return er.textContent = t('x.ad.numErr');
+      if (D.codes.some(x => x.code === code)) return er.textContent = t('x.ad.codeDup');
+      cdSave({ code, pct, months, max: Math.max(0, Math.round(+f.max.value || 0)), expires: f.expires.value ? new Date(f.expires.value + 'T23:59:59').getTime() : null, active: true }); });
+    el.querySelectorAll('[data-cdt]').forEach(b => b.addEventListener('click', () => { const { uses, ...x } = D.codes.find(y => y.code === b.dataset.cdt); cdSave({ ...x, active: !x.active }); }));
+    el.querySelectorAll('[data-cdd]').forEach(b => b.addEventListener('click', async () => { if (!(await PS.confirm(t('delete') + ': ' + b.dataset.cdd, t('x.ad.codeDel')))) return; try{ await PS.api.delCode(b.dataset.cdd); }catch{ PS.toast(t('err.save')); } draw(); }));
+    // announcement
+    el.querySelector('#nwForm')?.addEventListener('submit', async e => { e.preventDefault(); const f = e.target;
+      try{ await PS.api.saveNews({ id: Date.now(), text: f.text.value.trim(), level: f.level.value, on: f.on.checked, until: f.until.value ? new Date(f.until.value + 'T23:59:59').getTime() : null }); PS.toast(t('saved')); }catch{ PS.toast(t('err.save')); } });
     // contact info shown in the website footer
     el.querySelector('#ctForm')?.addEventListener('submit', async e => { e.preventDefault();
       const c = Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, String(v).trim()]));

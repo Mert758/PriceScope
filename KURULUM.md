@@ -234,3 +234,41 @@ Canlıya almak için: `supabase db push` ve `supabase functions deploy billing c
   - Telefon alarmları için VAPID anahtarları (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` secret + `config.js` içine public anahtar).
   - E-posta: Supabase'in kendi e-posta servisi saatte birkaç e-postayla sınırlıdır. Çok kayıt bekliyorsanız Authentication → Emails → SMTP'den kendi e-posta servisinizi bağlayın.
   - Authentication → URL Configuration → Site URL'yi yayınlanan site adresi yapın (doğrulama e-postasındaki bağlantı oraya gider).
+
+## 19. v10: Ekip, piyasa analizi, raporlar, izleme durumu, API
+
+**Yayın sırası önemlidir:** önce veritabanı, sonra fonksiyonlar, en son site (site yeni tabloları bekler; eski site yeni veritabanıyla çalışmaya devam eder).
+
+```bash
+npx supabase db push
+```
+
+```bash
+npx supabase functions deploy check-prices billing push-test api
+```
+
+Sonra `main` dalına gönderin; site otomatik yayınlanır.
+
+- **Ekip:** Hesap sahibi veya yönetici, Ekip sayfasından davet bağlantısı oluşturur ve kendisi gönderir (tek kullanım, 7 gün, yalnızca o e-posta). Roller: yönetici, analist, izleyici. Kurallar veritabanında uygulanır. Üye sayısı Admin → Fiyatlar'dan değişir (varsayılan Basic 1, Growth 3, Pro 10).
+- **Para birimi:** Başka para birimindeki rakip fiyatları Avrupa Merkez Bankası kuruyla çevrilir; kur ve tarihi fiyatla birlikte saklanır. Kur yoksa fiyat karşılaştırılmaz. Yalnızca kurdan kaynaklanan değişim alarm çalmaz.
+- **Ürün eşleştirme:** Ürüne barkod girilirse ve rakip sayfadaki barkod farklıysa fiyat kullanılmaz ("Farklı ürün").
+- **E-posta bildirimleri (isteğe bağlı):** https://resend.com hesabı açıp alan adınızı doğrulayın, sonra:
+  `npx supabase secrets set RESEND_API_KEY=... EMAIL_FROM="PriceScope <bildirim@alanadiniz.com>"`
+  Anahtar yoksa program bunu müşteriye açıkça söyler.
+- **Şifremi unuttum:** Supabase → Authentication → URL Configuration'da Site URL ve Redirect URLs alanlarına sitenizin adresini ekleyin.
+- **İndirim kodları, duyuru, sistem durumu:** Admin panelinde yeni sekmeler. Kodlar yalnızca aylık ödemede geçerlidir.
+- **API:** API özelliği olan paketlerde Ayarlar sayfasından anahtar alınır (dakikada en çok 60 istek).
+
+### Testler
+
+```bash
+node --test tests/*.test.js
+```
+
+```bash
+deno test -A supabase/tests/
+```
+
+```bash
+supabase/tests/run_db_tests.sh
+```

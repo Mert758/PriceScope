@@ -115,6 +115,8 @@ window.PS = window.PS || {};
   PS.storePath = platform => platform === 'shopify' ? '/products.json?limit=250' : '/wp-json/wc/store/v1/products?per_page=100';
   /* store types asked at checkout and in the startup advisor */
   PS.SECTORS = Array.from({ length: 26 }, (_, i) => 's' + (i + 1));
+  /* people per plan, owner included (the database enforces the same numbers) */
+  PS.teamLimit = p => +p?.members || ({ basic: 1, growth: 3 }[p?.id] || 10);
   PS.has = (plan, f) => !!(plan && plan.features && plan.features[f]);
 
   /* ---------- helpers ---------- */
@@ -128,8 +130,10 @@ window.PS = window.PS || {};
     return ['$','€','£'].includes(c) ? (n < 0 ? '−' + c + PS.num(-n, n % 1 ? 2 : 0) : c + v) : v + ' ' + c;
   };
   PS.pct = (n, d=1) => (n > 0 ? '+' : '') + PS.num(n, d) + '%';
-  PS.date = ts => new Date(ts).toLocaleDateString(PS.locale(), {day:'numeric', month:'short', year:'numeric'});
-  PS.dt = ts => new Date(ts).toLocaleString(PS.locale(), {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+  /* PS.tz: the organisation's time zone (Settings); empty = this device's own */
+  const tzo = () => PS.tz ? { timeZone: PS.tz } : {};
+  PS.date = ts => new Date(ts).toLocaleDateString(PS.locale(), {day:'numeric', month:'short', year:'numeric', ...tzo()});
+  PS.dt = (ts, year) => new Date(ts).toLocaleString(PS.locale(), {day:'numeric', month:'short', ...(year ? {year:'numeric'} : {}), hour:'2-digit', minute:'2-digit', ...tzo()});
   PS.hash = async s => {
     try{
       const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ps-salt:' + s));
@@ -279,7 +283,7 @@ window.PS = window.PS || {};
 
   /* ---------- router ---------- */
   PS.views = {};
-  PS.route = () => (location.hash || '#home').slice(1) || 'home';
+  PS.route = () => (location.hash || '#home').slice(1).split('=')[0] || 'home';
   PS.go = name => { if (location.hash !== '#'+name) location.hash = name; else PS.render(); };
   PS.render = async (top) => {
     const r = PS.route();

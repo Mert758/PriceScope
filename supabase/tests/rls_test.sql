@@ -1,0 +1,101 @@
+-- Security rules of the database: run with supabase/tests/run_db_tests.sh. Any failed check stops with an error.
+\set ON_ERROR_STOP 1
+\set QUIET 1
+create function public.t_act(u text) returns void language sql security definer as $$ select set_config('request.uid', coalesce((select id::text from auth.users where email = u), ''), false) $$;
+create function public.t_ok(cond boolean, what text) returns void language plpgsql as $$ begin
+  if cond is not true then raise exception 'FAILED: %', what; end if; raise notice 'ok  %', what; end $$;
+-- runs a statement as the given role; returns the error text, or the number of rows it touched
+create function public.t_try(q text) returns text language plpgsql as $$ declare n int; begin
+  execute q; get diagnostics n = row_count; return n::text; exception when others then return sqlerrm; end $$;
+grant execute on function public.t_ok(boolean, text), public.t_try(text) to anon, authenticated;
+create schema if not exists t; grant usage on schema t to authenticated;
+
+insert into auth.users (email, raw_user_meta_data) values
+  ('owner@a.test', '{"name":"Owner","company":"A Ltd","plan":"growth"}'), ('ana@a.test', '{"name":"Ana","company":"x"}'),
+  ('vi@a.test', '{"name":"Vi","company":"x"}'), ('third@a.test', '{"name":"T","company":"x"}'), ('owner@b.test', '{"name":"B","company":"B Ltd","plan":"basic"}'), ('boss@p.test', '{"name":"P"}');
+update public.accounts set status = 'active', stripe_customer = 'cus_secret' where email in ('owner@a.test', 'owner@b.test');
+insert into public.admins select id from auth.users where email = 'boss@p.test';
+create table t.ids as select email, id from auth.users; grant select on t.ids to authenticated;
+create table t.tok (k text, v text); grant select, insert on t.tok to authenticated;
+insert into public.link_status (account_id, product_id, cid, status) select id, 'p1', 'c1', 'ok' from t.ids where email = 'owner@a.test';
+
+set role authenticated;
+select public.t_act('owner@a.test');
+insert into public.workspaces (account_id, data) select id, '{"products":[{"id":"p1","name":"Lamp","me":10}],"competitors":[]}' from t.ids where email = 'owner@a.test';
+insert into public.price_history (account_id, product_id, me, c) select id, 'p1', 10, '{"c1":9}' from t.ids where email = 'owner@a.test';
+
+-- invitations
+insert into t.tok select 'ana', public.org_invite('Ana@a.test', 'analyst');
+insert into t.tok select 'vi', public.org_invite('vi@a.test', 'viewer');
+select public.t_ok(public.t_try($$select public.org_invite('third@a.test','viewer')$$) = 'team_limit', 'plan team limit counts open invitations');
+select public.t_ok(public.t_try($$select public.org_invite('nope','viewer')$$) = 'bad_email', 'bad e-mail refused');
+select public.t_ok(public.t_try('select token_hash from public.org_invites') like 'permission denied%', 'token hash is not readable');
+select public.t_act('third@a.test');
+select public.t_ok(public.t_try($$select public.org_accept((select v from t.tok where k='ana'))$$) = 'invite_other_email', 'someone else can not use the invitation');
+select public.t_ok(public.t_try($$select public.org_accept('wrong')$$) = 'invite_invalid', 'made-up token refused');
+select public.t_act('ana@a.test'); select public.org_accept((select v from t.tok where k = 'ana'));
+select public.t_ok(public.t_try($$select public.org_accept((select v from t.tok where k='ana'))$$) = 'invite_invalid', 'an invitation works once');
+select public.t_act('vi@a.test'); select public.org_accept((select v from t.tok where k = 'vi'));
+select public.t_ok(public.org_account()->>'company' = 'A Ltd' and public.org_account()->>'role' = 'viewer', 'member sees the organisation');
+select public.t_ok(not public.org_account() ? 'stripe_customer', 'payment ids are hidden from members');
+
+-- viewer: reads, never writes
+select public.t_ok((select count(*) from public.workspaces) = 1 and (select count(*) from public.price_history) = 1 and (select count(*) from public.link_status) = 1, 'viewer reads shared data');
+select public.t_ok(public.t_try($$update public.workspaces set data = '{}'$$) = '0', 'viewer can not change products');
+select public.t_ok(public.t_try($$insert into public.price_history (account_id, product_id, me) select id, 'p1', 1 from t.ids where email='owner@a.test'$$) like '%row-level security%', 'viewer can not write prices');
+select public.t_ok(public.t_try('delete from public.price_history') = '0', 'viewer can not delete history');
+select public.t_ok(public.t_try($$select public.org_invite('z@a.test','admin')$$) = 'not_allowed', 'viewer can not invite');
+select public.t_ok(public.t_try($$select public.org_set_role((select id from t.ids where email='vi@a.test'),'admin')$$) = 'not_allowed', 'viewer can not promote themselves');
+select public.t_ok((select count(*) from public.audit_log) = 0 and (select count(*) from public.payments) = 0, 'viewer sees no audit log or payments');
+
+-- analyst: writes data, no management
+select public.t_act('ana@a.test');
+select public.t_ok(public.t_try($$update public.workspaces set data = jsonb_set(data, '{products,0,me}', '12') where rev = 1$$) = '1', 'analyst changes products');
+select public.t_ok(public.t_try($$update public.workspaces set data = '{"products":[]}' where rev = 1$$) = '0', 'an outdated copy can not overwrite newer data');
+select public.t_ok(public.t_try($$update public.workspaces set rev = 1$$) like 'permission denied%', 'revision can not be set by hand');
+select public.t_ok(public.t_try($$select public.org_remove((select id from t.ids where email='vi@a.test'))$$) = 'not_allowed', 'analyst can not remove members');
+select public.t_ok(public.t_try($$select public.api_key_create('x')$$) = 'not_allowed', 'analyst can not create API keys');
+select public.t_ok((select count(*) from public.latest_prices((select id from t.ids where email = 'owner@a.test'))) = 1, 'latest prices for a member');
+
+-- another customer sees nothing
+select public.t_act('owner@b.test');
+select public.t_ok((select count(*) from public.workspaces) + (select count(*) from public.price_history) + (select count(*) from public.link_status) + (select count(*) from public.org_members)
+  + (select count(*) from public.org_invites) + (select count(*) from public.audit_log where account_id is distinct from auth.uid()) + (select count(*) from public.monitor_runs) + (select count(*) from public.discount_codes) = 0, 'other organisations are invisible');
+select public.t_ok((select count(*) from public.latest_prices((select id from t.ids where email = 'owner@a.test'))) = 0, 'latest prices of another account are empty');
+select public.t_ok(public.t_try($$insert into public.push_subscriptions (account_id, endpoint, p256dh, auth) select id, 'e', 'p', 'a' from t.ids where email='owner@a.test'$$) like '%row-level security%', 'can not subscribe to another account''s alarms');
+select public.t_ok(public.t_try($$select public.org_invite('q@b.test','viewer')$$) = 'team_limit', 'basic plan is for one person');
+select public.t_ok(public.t_try($$insert into public.discount_codes (code,pct,months) values ('FREE',90,24)$$) like '%row-level security%', 'customers can not create discount codes');
+select public.t_ok(public.t_try($$select public.redeem_code('X', auth.uid())$$) like 'permission denied%', 'customers can not redeem codes directly');
+select public.t_ok(public.t_try($$select public.audit(auth.uid(),'x')$$) like 'permission denied%', 'the audit log can not be forged');
+
+-- owner
+select public.t_act('owner@a.test');
+select public.t_ok((select detail->>'to' from public.audit_log where action = 'product.price') = '12' and (select actor from public.audit_log where action = 'product.price') = 'ana@a.test', 'audit log records who changed a price');
+select public.org_set_role((select id from t.ids where email = 'ana@a.test'), 'admin');
+select public.t_ok(public.t_try($$select public.api_key_create('x')$$) = 'plan_feature', 'API keys need a plan with API access');
+select public.t_ok(public.t_try($$delete from public.audit_log$$) like 'permission denied%', 'the audit log can not be deleted');
+select public.org_remove((select id from t.ids where email = 'vi@a.test'));
+select public.t_act('vi@a.test');
+select public.t_ok((select count(*) from public.workspaces) = 0 and public.org_account() is null, 'a removed member loses access at once');
+
+-- platform admin: codes and API keys
+select public.t_act('boss@p.test');
+insert into public.discount_codes (code, pct, months, max_uses) values ('SAVE20', 20, 3, 1);
+reset role;
+select public.t_ok(public.redeem_code(' save20 ', (select id from t.ids where email = 'owner@a.test'))->>'pct' = '20.00', 'code redeemed');
+select public.t_ok(public.redeem_code('SAVE20', (select id from t.ids where email = 'owner@a.test')) is not null, 'same customer may retry the checkout');
+select public.t_ok(public.redeem_code('SAVE20', (select id from t.ids where email = 'owner@b.test')) is null, 'usage limit holds');
+update public.accounts set plan = 'pro' where email = 'owner@a.test';
+set role authenticated;
+select public.t_act('owner@a.test');
+insert into t.tok select 'api', public.api_key_create('erp');
+select public.t_ok(public.t_try('select key_hash from public.api_keys') like 'permission denied%', 'API key hash is not readable');
+reset role;
+select public.t_ok((public.api_key_use(encode(sha256((select v from t.tok where k = 'api')::bytea), 'hex'))->>'allowed')::boolean, 'API key opens its account');
+select public.t_ok(public.api_key_use('nope') is null, 'unknown API key refused');
+do $$ begin for i in 1..60 loop perform public.api_key_use(encode(sha256((select v from t.tok where k = 'api')::bytea), 'hex')); end loop; end $$;
+select public.t_ok((public.api_key_use(encode(sha256((select v from t.tok where k = 'api')::bytea), 'hex'))->>'limited')::boolean, 'API rate limit');
+set role anon; select set_config('request.uid', '', false);
+select public.t_ok(public.t_try('select 1 from public.org_members') like 'permission denied%', 'visitors read no member data');
+select public.t_ok(public.t_try($$select public.org_invite('a@b.co','viewer')$$) like 'permission denied%', 'visitors can not invite');
+\echo 'All database checks passed.'

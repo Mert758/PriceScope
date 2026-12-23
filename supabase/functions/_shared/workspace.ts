@@ -1,12 +1,13 @@
 // Shape of the program's workspace (public.workspaces.data) and pricing helpers.
 
-export type Link = { cid: string; url?: string; price?: number };
+export type Link = { cid: string; url?: string; price?: number; force?: boolean }; // force: compare although the barcodes differ
 export type Alarm = { type: "below" | "any" | "undercut"; value?: number };
 export type Product = {
-  id: string; name: string; sku?: string; cost: number; margin: number; me: number; links: Link[]; alarm?: Alarm | null;
+  id: string; name: string; sku?: string; cost: number; margin: number; me: number; links: Link[]; alarm?: Alarm | null; barcode?: string; brand?: string; paused?: boolean;
 };
 export type Competitor = { id: string; name: string; url?: string };
-export type Rules = { anyChange?: boolean; dropPct?: number; push?: boolean; daily?: boolean };
+export type Rules = { anyChange?: boolean; dropPct?: number; push?: boolean; daily?: boolean;
+  risePct?: number; unavailable?: boolean; aboveAvg?: boolean; email?: boolean };
 export type WorkspaceData = {
   currency?: string; company?: string; lang?: string; competitors: Competitor[]; products: Product[]; rules: Rules;
 };
