@@ -289,3 +289,7 @@ details>summary{cursor:pointer;min-height:28px}details[open]>summary{margin-bott
   .shell{display:block}.main{padding:0}.report{border:0;padding:0}.report .scroll{overflow:visible}.report table{font-size:11px}.report td,.report th{padding:5px 6px}.report tr,.plot{break-inside:avoid}.report h3{break-after:avoid}.report .stack thead{display:table-header-group}
 }
 .top .adm-badge{background:#c02f2f}
+
+/* the admin page keeps the navy look of the released version in dark mode */
+:root.admdark{color-scheme:dark;--ld1:#06101f;--ld2:#cdd8ea;--ld3:transparent;--ld4:transparent;--bg:#0a1222;--bg2:#0e192e;--card:#121f38;--ink:#edf2fb;--mut:#a3b1c9;--line:#263756;--teal:#7aa9ff;--claret:#ff8080;--good:#4fd08a;--tealbg:#182c52;--clbg:#3c1d27;--deep:#070e1c;--deepink:#f2f6fd;--deepmut:#a3b1c9;--deepcard:#121f38;--deepline:#263756;--deepbtn:#7aa9ff;--bar:#4a5f86;--glow:transparent;--onp:#06101f;--head:#070e1c;--headink:#ffffff;--headline:#263756;--logo1:#7aa9ff;--logo2:#ffffff}
+:root.admdark:not([data-ps-theme=light]){color-scheme:dark;--ld1:#06101f;--ld2:#cdd8ea;--ld3:transparent;--ld4:transparent;--bg:#0a1222;--bg2:#0e192e;--card:#121f38;--ink:#edf2fb;--mut:#a3b1c9;--line:#263756;--teal:#7aa9ff;--claret:#ff8080;--good:#4fd08a;--tealbg:#182c52;--clbg:#3c1d27;--deep:#070e1c;--deepink:#f2f6fd;--deepmut:#a3b1c9;--deepcard:#121f38;--deepline:#263756;--deepbtn:#7aa9ff;--bar:#4a5f86;--glow:transparent;--onp:#06101f;--head:#070e1c;--headink:#ffffff;--headline:#263756;--logo1:#7aa9ff;--logo2:#ffffff}

@@ -278,6 +278,18 @@ deno test -A supabase/tests/
 supabase/tests/run_db_tests.sh
 ```
 
+## 22. Shopify ile aylık ödeme
+
+Yayın sırası: `supabase db push`, sonra `supabase functions deploy billing check-prices shopify-webhook`, en son site.
+
+1. Shopify'da her paket için bir ürün oluşturun, ürüne aylık abonelik planı ekleyin (ör. Shopify Subscriptions uygulaması). Mağaza şifresiz, herkese açık olmalı.
+2. Shopify → Ayarlar → Bildirimler → Webhook'lar: "Order payment" ve "Refund create" için JSON biçiminde `https://PROJE-REF.supabase.co/functions/v1/shopify-webhook` adresini ekleyin.
+3. Admin → Ödeme hesabı → Shopify: ürün bağlantılarını ve aynı sayfadaki imza anahtarını girin, **Kontrol et ve kaydet**.
+
+- Ödeme, Shopify müşteri numarası veya e-posta ile hesaba bağlanır. Farklı e-postayla ödeyen müşteri sipariş numarasıyla kendisi bağlayabilir; eşleşmeyenler Talepler'e düşer.
+- Her ödeme hesabı bir dönem uzatır. Dönem bitince 3 gün beklenir, ödeme gelmezse hesap kilitlenir. Tam iade erişimi kapatır.
+- Mağazanın diğer siparişleri kaydedilmez.
+
 ## 21. Demo sürümü
 
 `demo/build.sh KLASÖR` komutu, `web/` klasöründen örnek verili bir demo üretir. Sunucuya bağlanmaz, ücret almaz, gerçek veri içermez.

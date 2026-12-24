@@ -84,7 +84,13 @@ window.PS = window.PS || {};
     });
     paddleReady.then(open, e => reject(Object.assign(e || new Error('paddle'), { code: 'paddle_load' })));
   });
-  PS.paddleActive = pay => !!(pay && pay.paddle && pay.paddle.enabled && pay.paddle.token && pay.paddle.prices);
+  /* monthly payment in the admin's Shopify store (Admin → Payment account) */
+  PS.shopifyOn = pay => !!(pay?.shopify?.enabled && Object.keys(pay.shopify.products || {}).length);
+  PS.curSym = c => ({ USD: '$', EUR: '€', GBP: '£', TRY: 'TL' })[c] || c;
+  /* PriceScope's own discounts don't exist in the Shopify store: never promise them there */
+  PS.shopPricing = (pr, pay) => { if (PS.shopifyOn(pay)) for (const k of ['startup', 'launch', 'country']) pr[k] = { ...(pr[k] || {}), enabled: false }; return pr; };
+  PS.shopItem = (pay, plan, cycle) => PS.shopifyOn(pay) ? pay.shopify.products[plan + '_' + cycle] || null : null;
+  PS.paddleActive = pay => !!(pay && !PS.shopifyOn(pay) && pay.paddle && pay.paddle.enabled && pay.paddle.token && pay.paddle.prices);
   PS.launchOn = pr => !!(pr.launch && pr.launch.enabled !== false && +pr.launch.pct > 0 && +pr.launch.months > 0);
   PS.launchPrice = (pr, amount) => Math.round(amount * (100 - (+pr.launch.pct || 0))) / 100;
   PS.chargeFor = (a, ts = Date.now()) => a.launch && a.cycle === 'monthly' && ts < a.launch.until
@@ -169,7 +175,7 @@ window.PS = window.PS || {};
     if (th) document.documentElement.dataset.psTheme = th;
     // set inline too, so a host page that forces a colour scheme can't keep the old one
     document.documentElement.style.colorScheme = th || 'light dark';
-    document.documentElement.classList.toggle('hud', PS.isDark());   // dark mode = command-centre look (hud.css, hud.js)
+    { const adm = /^#admin/.test(location.hash), d = document.documentElement.classList; d.toggle('hud', PS.isDark() && !adm); d.toggle('admdark', PS.isDark() && adm); }   // dark mode = command-centre look (hud.css, hud.js)
   };
   PS.isDark = () => {
     const th = document.documentElement.dataset.psTheme;
@@ -292,7 +298,7 @@ window.PS = window.PS || {};
   PS.render = async (top) => {
     const r = PS.route();
     const v = PS.views[r] || PS.views.home;
-    PS.applyLang();
+    PS.applyLang(); PS.applyTheme();   // the admin page keeps its own look
     document.body.classList.toggle('adm', r === 'admin');
     await v();
     if (top) window.scrollTo?.(0, 0);

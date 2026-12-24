@@ -423,13 +423,14 @@ Goal / notes: ${f.goal || '-'}`;
         ${acc.status === 'trial' ? `<div class="sum"><span>${t('trial.ends')}</span><strong>${PS.date(acc.trialEnds)}</strong></div>` : ''}
         <div class="sum"><span>${acc.status === 'trial' ? t('trial.first') : t('bill.renews')}</span><strong>${PS.date(acc.renews)}</strong></div>
         <div class="sum"><span>${t('bill.status')}</span><span class="tag">${t('st.' + acc.status)}</span></div>
-        ${acc.cycle === 'monthly' && PS.savePct(p) > 0 && PS.accountPrice(pr, acc, p, 'monthly') * 12 > PS.accountPrice(pr, acc, p, 'yearly') ? `<div class="notice">${t('bill.yearHint', {y: PS.money(PS.accountPrice(pr, acc, p, 'yearly'), pr.currency), m: PS.money(Math.round(PS.accountPrice(pr, acc, p, 'monthly') * 1200) / 100, pr.currency), s: PS.money(Math.round((PS.accountPrice(pr, acc, p, 'monthly') * 12 - PS.accountPrice(pr, acc, p, 'yearly')) * 100) / 100, pr.currency)})}<div style="margin-top:8px"><button class="btn sm p" id="toYearly">${t('bill.toYearly')}</button></div></div>` : ''}
+        ${!PS.shopifyOn(PS.payCfg) && acc.cycle === 'monthly' && PS.savePct(p) > 0 && PS.accountPrice(pr, acc, p, 'monthly') * 12 > PS.accountPrice(pr, acc, p, 'yearly') ? `<div class="notice">${t('bill.yearHint', {y: PS.money(PS.accountPrice(pr, acc, p, 'yearly'), pr.currency), m: PS.money(Math.round(PS.accountPrice(pr, acc, p, 'monthly') * 1200) / 100, pr.currency), s: PS.money(Math.round((PS.accountPrice(pr, acc, p, 'monthly') * 12 - PS.accountPrice(pr, acc, p, 'yearly')) * 100) / 100, pr.currency)})}<div style="margin-top:8px"><button class="btn sm p" id="toYearly">${t('bill.toYearly')}</button></div></div>` : ''}
       </div>
+      ${PS.shop.box(acc, pr)}
       ${!['trial', 'active'].includes(acc.status) ? `<div class="card"><h3>${t('bill.change')}</h3><p class="small mut">${t('bill.rebuyP')}</p><button class="btn p" id="rebuy">${t('lockApp.btn')}</button></div>` : `<form class="card" id="changePlan"><h3>${t('bill.change')}</h3>
-        <label for="cpPlan">${t('co.plan')}</label><select id="cpPlan" name="plan">${pr.plans.map(x => `<option value="${x.id}" ${x.id === planOf().id ? 'selected' : ''}>${t('plan.' + x.id)} — ${PS.money(x.monthly, pr.currency)} ${t('plan.perMonth')} / ${PS.money(PS.yearPrice(x), pr.currency)} ${t('plan.perYear')}</option>`).join('')}</select>
-        <label for="cpCycle">${t('cycle')}</label><select id="cpCycle" name="cycle"><option value="monthly" ${acc.cycle === 'monthly' ? 'selected' : ''}>${t('cycle.monthly')}</option><option value="yearly" ${acc.cycle === 'yearly' ? 'selected' : ''}>${t('cycle.yearlySave', {n: PS.maxSave(pr)})}</option></select>
+        <label for="cpPlan">${t('co.plan')}</label><select id="cpPlan" name="plan">${pr.plans.map(x => `<option value="${x.id}" ${x.id === planOf().id ? 'selected' : ''}>${t('plan.' + x.id)} — ${PS.shop.planText(x) || `${PS.money(x.monthly, pr.currency)} ${t('plan.perMonth')} / ${PS.money(PS.yearPrice(x), pr.currency)} ${t('plan.perYear')}`}</option>`).join('')}</select>
+        <label for="cpCycle">${t('cycle')}</label><select id="cpCycle" name="cycle"><option value="monthly" ${acc.cycle === 'monthly' ? 'selected' : ''}>${t('cycle.monthly')}</option>${PS.shop.monthlyOnly() ? '' : `<option value="yearly" ${acc.cycle === 'yearly' ? 'selected' : ''}>${t('cycle.yearlySave', {n: PS.maxSave(pr)})}</option>`}</select>
         <button class="btn p" type="submit" style="margin-top:12px">${t('bill.apply')}</button>
-        <p class="tiny mut" style="margin:8px 0 0">${PS.api.live ? t('bill.liveNote') : t('co.payTest')}</p>
+        <p class="tiny mut" style="margin:8px 0 0">${PS.shopifyOn(PS.payCfg) ? t('s.coNote') : PS.api.live ? t('bill.liveNote') : t('co.payTest')}</p>
         ${acc.stripe ? `<button class="btn sm" type="button" id="portal" style="margin-top:8px">${t('bill.portal')}</button>` : ''}
       </form>`}
       ${can('ai') ? `<div class="card">${PS.geminiKey() ? `<h3 style="margin-top:0">${t('gm.h')}</h3><p class="small">✓ ${t('gm.connected', {m: esc(PS.geminiModel())})}</p><p class="tiny mut">${t('gm.safe')}</p><div class="row" style="gap:8px"><button class="btn sm" data-gmchange>${t('gm.change')}</button><button class="btn sm" data-gmdel2>${t('gm.del')}</button></div>` : gmSetup()}</div>` : ''}
@@ -568,7 +569,7 @@ Goal / notes: ${f.goal || '-'}`;
     });
     el.querySelector('#tutAgain')?.addEventListener('click', () => tutorial(0));
     el.querySelector('#tutBtn')?.addEventListener('click', () => tutorial(0));
-    PS.bindRequestForm(el);
+    PS.bindRequestForm(el); PS.shop.bind(el, acc);
     el.querySelector('#pPick')?.addEventListener('change', e => { selPid = e.target.value; draw(); });
     el.querySelector('#strat')?.addEventListener('change', e => { strategy = e.target.value; draw(); });
     const cm = () => { const p = curProd(); p.cost = +el.querySelector('#spCost').value || p.cost; p.margin = +el.querySelector('#spMargin').value; save(); draw(); };
@@ -621,7 +622,7 @@ Goal / notes: ${f.goal || '-'}`;
       const company = el.querySelector('#acCompany').value.trim().slice(0, 80);
       if (!company){ el.querySelector('#acCompany').focus(); return PS.toast(t('err.company')); }
       await updateAcc({ company, name: el.querySelector('#acName').value.trim() || acc.name }); PS.toast(t('saved')); draw(); });
-    el.querySelector('#cancelSub')?.addEventListener('click', async () => { if (await PS.confirm(t('bill.cancel'), t('bill.cancelQ'))){ try{ const r = await PS.api.cancel(); acc = await PS.api.me(); PS.toast(r?.at_period_end ? t('bill.cancelEnd', {d: PS.date(acc.renews)}) : t('saved')); }catch{ PS.toast(t('err.save')); } // cancelled at once (no paid period left): back to the locked screen
+    el.querySelector('#cancelSub')?.addEventListener('click', async () => { if (acc.payMethod === 'shopify' && acc.status === 'active') return PS.shop.manage(); if (await PS.confirm(t('bill.cancel'), t('bill.cancelQ'))){ try{ const r = await PS.api.cancel(); acc = await PS.api.me(); PS.toast(r?.at_period_end ? t('bill.cancelEnd', {d: PS.date(acc.renews)}) : t('saved')); }catch{ PS.toast(t('err.save')); } // cancelled at once (no paid period left): back to the locked screen
       acc.status === 'cancelled' ? PS.render() : draw(); } });
     el.querySelector('#agentFab').addEventListener('click', () => can('ai') ? PS.agentToggle() : PS.modal(locked('ai').replace('class="lock"', 'class="lock" style="border:0;margin:0"'), (m, close) => m.querySelector('[data-upgrade]')?.addEventListener('click', () => { close(null); upgradeTo('ai'); })));
     el.querySelectorAll('[data-upgrade]').forEach(b => b.addEventListener('click', () => { const p = pricing.plans.find(x => x.id === b.dataset.upgrade); if (p) changeSub(p.id, acc.cycle); }));
@@ -632,6 +633,7 @@ Goal / notes: ${f.goal || '-'}`;
   const changeSub = async (planId, cyc) => {
     if (!isBoss()) return PS.toast(t('x.bossOnly'));
     const p = pricing.plans.find(x => x.id === planId); if (!p) return;
+    if (PS.shopifyOn(PS.payCfg) && acc.status === 'active' && acc.payMethod === 'shopify') return PS.shop.buy(acc, planId, cyc, true);   // Shopify runs the subscription
     const amount = PS.accountPrice(pricing, acc, p, cyc);
     if (!(await PS.confirm(t('bill.change'), t('bill.confirm', {p: t('plan.' + planId), c: t('cycle.' + cyc), a: PS.money(amount, pricing.currency)})))) return;
     try{ await PS.api.changePlan(planId, cyc); acc = await PS.api.me(); PS.toast(t('bill.done')); }
@@ -837,9 +839,9 @@ ${PS.api.live ? 'Prices are read from the competitor pages the company entered, 
     { tab: 'competitors', sel: '#addComp' },
     { tab: 'products', sel: '#addProd' },
     { tab: 'alerts', sel: '#addAlarm' },
-    { tab: 'dash', sel: '#checkNow' },
+    { tab: 'dash', sel: '#checkNow, #hCmd' },
     { tab: 'smart', sel: '[data-tab="smart"]' },
-    { tab: 'dash', sel: '#agentFab' }
+    { tab: 'dash', sel: '#agentFab, [data-tab="ai"]' }
   ];
   const tutorial = (i = 0) => {
     document.getElementById('tut')?.remove();
@@ -865,7 +867,7 @@ ${PS.api.live ? 'Prices are read from the competitor pages the company entered, 
     box.querySelector('[data-t="back"]')?.addEventListener('click', () => tutorial(i - 1));
     box.querySelector('[data-t="skip"]').addEventListener('click', finish);
     box.addEventListener('keydown', e => { if (e.key === 'Escape') finish(); });
-    const target = st.sel && document.querySelector(st.sel);
+    const target = st.sel && [...document.querySelectorAll(st.sel)].find(x => x.offsetParent || x.getClientRects().length);
     if (target){ target.classList.add('tut-hi'); target.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     box.querySelector('[data-t="next"]').focus();
   };
@@ -879,12 +881,13 @@ ${PS.api.live ? 'Prices are read from the competitor pages the company entered, 
       pricing = await PS.getPricing(); PS.currency = pricing.currency;
       acc = await PS.api.me();
       if (!acc){ await PS.api.logout(); return PS.go('login'); }
+      PS.payCfg = await PS.api.getPayment().catch(() => null); PS.shopPricing(pricing, PS.payCfg);
       if (acc.status === 'suspended'){ await PS.api.logout(); PS.toast(t('err.suspended')); return PS.go('login'); }
       if (acc.status === 'pending' && acc.payMethod === 'transfer') return PS.go('transfer'); // waiting for the bank transfer
       if (inactive(acc)){ // no free use without a purchase
         root().innerHTML = `<div class="lockpage card">${PS.icon.lock.replace('<svg', '<svg width="40" height="40" style="color:var(--claret)"')}
           <h1 style="font-size:30px;margin-top:12px">${t('lockApp.h')}</h1><p class="mut">${t('lockApp.' + (acc.status === 'pending' ? 'pending' : 'ended'))}</p>
-          <div class="row" style="justify-content:center"><button class="btn p" id="toBuy">${t('lockApp.btn')}</button><button class="btn" id="lo">${t('app.logout')}</button></div></div>`;
+          <div class="row" style="justify-content:center"><button class="btn p" id="toBuy">${t('lockApp.btn')}</button><button class="btn" id="lo">${t('app.logout')}</button></div>${PS.shop.box(acc, pricing)}</div>`; PS.shop.bind(root(), acc);
         root().querySelector('#toBuy').addEventListener('click', () => PS.go('checkout'));
         root().querySelector('#lo').addEventListener('click', async () => { await PS.api.logout(); PS.go('home'); });
         return;

@@ -1,6 +1,6 @@
 /* Demo version only: an invented example company in this browser. Nothing is sent, charged or stored on a server. */
 {
-  const D = 864e5, H = 36e5, VER = 1, tr = () => PS.lang === 'tr';
+  const D = 864e5, H = 36e5, VER = 2, tr = () => PS.lang === 'tr';
   // some viewers have no browser storage: keep the demo in memory then
   try{ localStorage.setItem('ps-t', '1'); localStorage.removeItem('ps-t'); }catch{ const m = new Map(); Object.assign(PS.ls, { get: k => m.has(k) ? JSON.parse(m.get(k)) : null, set: (k, v) => m.set(k, JSON.stringify(v)), del: k => m.delete(k) }); }
   const T = { en: { d: 'Demo', p: 'Example data, invented shops. Nothing is sent or charged.', web: 'Website', app: 'Program', adm: 'Admin panel', re: 'Start over', off: 'Downloads and printing work on the real site, not in this demo.', ai: 'In this demo no AI is connected. Simple questions get a built-in answer, for example: “Where am I more expensive than competitors?”' },
@@ -28,8 +28,10 @@
     const put = (k, v) => PS.ls.set('db:' + k, v);
     put('accounts', { list }); put('payments', { list: pays.sort((a, b) => b.ts - a.ts) }); put('members', { list: [{ user: 'u1', acc: 'demo', email: 'ece@example.com', name: 'Ece', role: 'analyst', ts: now - 40 * D }, { user: 'u2', acc: 'demo', email: 'kerem@example.com', name: 'Kerem', role: 'viewer', ts: now - 12 * D }] }); put('invites', { list: [] });
     put('codes', { list: [{ code: 'WELCOME20', pct: 20, months: 3, max: 50, uses: 12, active: true, expires: null }] });
+    PS.ls.del('tutSeen:demo');
+    put('payment', { ...PS.DEFAULT_PAYMENT, shopify: { enabled: true, products: Object.fromEntries([['basic', 10], ['growth', 20], ['pro', 30]].map(([k, v]) => [k + '_monthly', { url: 'https://magazam.example.com/products/pricescope-' + k, variant: '', price: v, cur: '$', title: 'PriceScope ' + k, plan: 'demo' }])) } });
     put('requests', { list: [{ id: 'r1', ts: now - 5 * H, status: 'open', acc: null, name: 'Selin', email: 'selin@example.com', subject: tr() ? 'Rakip ekleme' : 'Adding competitors', message: tr() ? 'Kaç rakip ekleyebilirim?' : 'How many competitors can I add?' }] });
-    put('ws_demo', { v: 1, currency: 'TL', company: 'Örnek Elektronik', competitors: comps, products, status, rules: { anyChange: true, dropPct: 3, push: false, daily: true, aboveAvg: true, unavailable: true }, stores: [], reports: [], rejected: {}, autoPricing: false, tutorialDone: true, lastCheck: now - .4 * H,
+    put('ws_demo', { v: 1, currency: 'TL', company: 'Örnek Elektronik', competitors: comps, products, status, rules: { anyChange: true, dropPct: 3, push: false, daily: true, aboveAvg: true, unavailable: true }, stores: [], reports: [], rejected: {}, autoPricing: false, tutorialDone: false, lastCheck: now - .4 * H,
       notifications: mv.map((m, i) => ({ id: 'n' + i, ts: m.t, type: 'change', comp: comps.find(c => c.id === m.cid).name, prod: m.p.name, pid: m.p.id, from: m.from, to: m.to, read: i > 2 })) });
     PS.ls.set('demoVer', VER);
   };
