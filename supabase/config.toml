@@ -28,3 +28,6 @@ verify_jwt = false   # public sign-up; limited per internet address
 
 [functions.api]
 verify_jwt = false   # customers' API keys are checked inside the function
+
+[functions.shopify-webhook]
+verify_jwt = false   # Shopify signs its notifications instead

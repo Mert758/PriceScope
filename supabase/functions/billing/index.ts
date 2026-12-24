@@ -4,6 +4,7 @@
 import { json, preflight } from "../_shared/http.ts";
 import { accountPrice, admin, getAccount, getPricing, orgOf, planOf, userFrom } from "../_shared/db.ts";
 import { launchCoupon, priceObject, stripe, stripeCurrency } from "../_shared/stripe.ts";
+import { buyUrl, shopifyOn, shopifyProduct, shopifySecret, type ShopifyPublic } from "../_shared/shopify.ts";
 import { paddleApi, paddleDiscount, paddleOn, paddleSecret, paddleSetup, paymentSettings, type PaddlePublic } from "../_shared/paddle.ts";
 
 const DAY = 864e5;
@@ -46,6 +47,29 @@ Deno.serve(async (req) => {
       const pay = await paymentSettings();
       await admin.from("settings").upsert({ key: "payment", value: { ...pay, paddle: { ...(pay.paddle || {}), enabled: false } }, updated_at: new Date().toISOString() });
       return json({ ok: true });
+    }
+
+    // admin: connect the Shopify store. The product pages are read, so a wrong link or a missing price shows up here, not at a customer.
+    if (body0.action === "shopify_setup" || body0.action === "shopify_off") {
+      const { data: isAdm } = await admin.from("admins").select("user_id").eq("user_id", user.id).maybeSingle();
+      if (!isAdm) return json({ error: "not_admin" }, 403);
+      const pay = await paymentSettings(), old = (pay.shopify || {}) as ShopifyPublic;
+      const save = (v: ShopifyPublic) => admin.from("settings").upsert({ key: "payment", value: { ...pay, card: true, shopify: v }, updated_at: new Date().toISOString() });
+      if (body0.action === "shopify_off") { await save({ ...old, enabled: false }); return json({ ok: true }); }
+      const pr = await getPricing(), products: ShopifyPublic["products"] = {}, bad: string[] = [];
+      for (const p of pr.plans) for (const cycle of ["monthly", "yearly"]) {
+        const url = String(body0.products?.[`${p.id}_${cycle}`] || "").trim();
+        if (!url) { if (cycle === "monthly") bad.push(`${p.id}: missing`); continue; }
+        try { products[`${p.id}_${cycle}`] = await shopifyProduct(url, cycle); } catch (e) { bad.push(`${p.id}: ${(e as Error).message}`); }
+      }
+      if (bad.length) return json({ error: "shopify_product", detail: bad.join("; ") }, 400);
+      const variants = Object.values(products).map((x) => x.variant);
+      if (new Set(variants).size !== variants.length) return json({ error: "shopify_same" }, 400);
+      const sec = await shopifySecret(), secret = String(body0.secret || "").trim() || sec.secret || "";
+      if (secret.length < 16) return json({ error: "shopify_secret" }, 400);
+      await admin.from("admin_settings").upsert({ key: "shopify", value: { ...sec, secret, test: body0.test === true }, updated_at: new Date().toISOString() });
+      await save({ enabled: body0.enabled !== false, products });
+      return json({ ok: true, products });
     }
 
     // admin: approve or reject a startup-discount application (moves a running Stripe subscription to the right price)
@@ -172,6 +196,20 @@ Deno.serve(async (req) => {
       const trialDays = hadTrial ? 0 : pr.trialDays;
       await admin.from("accounts").update({ plan: plan.id, cycle, amount, currency: pr.currency }).eq("id", acc.id);
 
+      // Shopify: the free trial starts here; the monthly subscription is bought in the admin's Shopify store.
+      // Discounts of PriceScope don't exist there, so none is promised.
+      const shopPay = await paymentSettings();
+      if (shopifyOn(shopPay) && body.method !== "transfer") {
+        const item = (shopPay.shopify as ShopifyPublic).products[`${plan.id}_${cycle}`];
+        if (!item) return json({ error: "shopify_cycle" }, 400);
+        const patch: Record<string, unknown> = { amount: item.price, currency: item.cur, pay_method: "shopify", launch: null };
+        if (!trialDays) { await admin.from("accounts").update(patch).eq("id", acc.id); return json({ mode: "shopify", url: buyUrl(item) }); }
+        const ends = new Date(Date.now() + trialDays * DAY).toISOString();
+        await admin.from("accounts").update({ ...patch, status: "trial", trial_ends: ends, renews: ends }).eq("id", acc.id);
+        await admin.from("payments").insert({ account_id: acc.id, company: acc.company, plan: plan.id, cycle, amount: 0, currency: item.cur, kind: "trial" });
+        return json({ mode: "shopify", trial: true });
+      }
+
       // launch offer: the first customers pay less for their first monthly payments (monthly plans, not with the startup price)
       let launch = acc.launch && new Date(acc.launch.until).getTime() > Date.now() ? acc.launch : null;
       const L = pr.launch;
@@ -264,6 +302,24 @@ Deno.serve(async (req) => {
       });
       return json({ url: session.url });
     }
+
+    // the page of the plan's subscription product (pay now, renew, or move to another plan)
+    if (action === "shopify_buy") {
+      const pay = await paymentSettings(), item = shopifyOn(pay) ? (pay.shopify as ShopifyPublic).products[`${plan.id}_${cycle}`] : null;
+      return item ? json({ url: buyUrl(item) }) : json({ error: "shopify_cycle" }, 400);
+    }
+    // paid with another e-mail address: order number + that address (at most 10 tries an hour)
+    if (action === "shopify_claim") {
+      const who = "claim:" + user.id;
+      const { count } = await admin.from("signup_log").select("id", { count: "exact", head: true }).eq("ip", who).gt("ts", new Date(Date.now() - 3600e3).toISOString());
+      if ((count || 0) >= 10) return json({ error: "too_many" }, 429);
+      await admin.from("signup_log").insert({ ip: who });
+      const { data, error } = await admin.rpc("shopify_claim", { aid: acc.id, em: String(body.email || "").slice(0, 200), num: String(body.order || "").slice(0, 40) });
+      if (error) throw new Error(error.message);
+      return data === true ? json({ ok: true }) : json({ error: "claim_none" }, 404);
+    }
+    // a subscription in Shopify can only be changed or stopped there
+    if (acc.pay_method === "shopify" && acc.status === "active" && (action === "change" || action === "cancel")) return json({ error: "shopify_manage" }, 409);
 
     if (action === "change") {
       if (!["trial", "active"].includes(acc.status)) return json({ error: "subscription_required" }, 402);

@@ -81,7 +81,13 @@
     PS.toast('🔔 ' + ntfText(n));
   };
 
+  /* dark mode's command centre follows what really happens (hud.js) */
+  const emit = (k, d) => { try{ PS.onAgent?.(k, d); }catch(e){ console.error(e); } };
   const runCheck = async () => {
+    emit('check');
+    try{ const r = await doCheck(); emit('checked', r); return r; }catch(x){ emit('checkfail', x); throw x; }
+  };
+  const doCheck = async () => {
     if (PS.api.checkNow){ // live: the server reads the competitor pages
       const r = await PS.api.checkNow();
       ws = await PS.api.loadWs(acc);
@@ -122,13 +128,13 @@
       <div class="nav">
         <label class="gsearch"><span class="sr">${t('x.search')}</span><input id="gq" type="search" placeholder="${t('x.search')}" autocomplete="off"><div id="gres" class="gres" hidden></div></label>
         <span class="small orgname">${esc(acc.company)} · <span class="tag">${t('plan.'+acc.plan)}</span>${acc.role && acc.role !== 'owner' ? ` <span class="tag">${t('x.role.' + acc.role)}</span>` : ''}</span>
-        ${PS.tools()}
+        ${PS.hud.top()}${PS.tools()}
         <button class="ico" id="tutBtn" aria-label="${t('tut.again')}" title="${t('tut.again')}">?</button>
         ${PS.api.isAdmin() ? `<button class="btn sm p" id="toAdmin">${PS.icon.gear.replace('<svg', '<svg width="16" height="16"')} ${t('app.adminPage')}</button>` : ''}
         <button class="btn sm" id="logout">${t('app.logout')}</button>
       </div></div></header>
     <div class="shell">
-      <nav class="side" aria-label="app">${TABS.map(([k, ic]) => `<button data-tab="${k}" class="${tab===k?'on':''}">${PS.icon[ic]}<span>${t('tab.'+k)}${(k==='smart' && !can('smart')) || (k==='reports' && !can('reports')) || (k==='startup' && !can('startup')) || (k==='stores' && !can('stores')) ? ' ' + PS.icon.lock.replace('<svg','<svg width="14" height="14" style="vertical-align:-2px;color:var(--mut)"') : ''}${k==='alerts' && unread() ? ` <span class="tag r">${unread()}</span>` : ''}</span></button>`).join('')}
+      <nav class="side" aria-label="app">${PS.hud.tabs(TABS).map(([k, ic]) => `<button data-tab="${k}" class="${tab===k?'on':''}">${PS.icon[ic]}<span>${PS.hud.label(k)}${(k==='smart' && !can('smart')) || (k==='reports' && !can('reports')) || (k==='startup' && !can('startup')) || (k==='stores' && !can('stores')) ? ' ' + PS.icon.lock.replace('<svg','<svg width="14" height="14" style="vertical-align:-2px;color:var(--mut)"') : ''}${k==='alerts' && unread() ? ` <span class="tag r">${unread()}</span>` : ''}</span></button>`).join('')}
         <div class="sp" style="flex:1"></div>
         <div class="sp tiny mut" style="padding:8px 12px">${t('app.storage.'+PS.api.mode())}</div>
       </nav>
@@ -417,13 +423,14 @@ Goal / notes: ${f.goal || '-'}`;
         ${acc.status === 'trial' ? `<div class="sum"><span>${t('trial.ends')}</span><strong>${PS.date(acc.trialEnds)}</strong></div>` : ''}
         <div class="sum"><span>${acc.status === 'trial' ? t('trial.first') : t('bill.renews')}</span><strong>${PS.date(acc.renews)}</strong></div>
         <div class="sum"><span>${t('bill.status')}</span><span class="tag">${t('st.' + acc.status)}</span></div>
-        ${acc.cycle === 'monthly' && PS.savePct(p) > 0 && PS.accountPrice(pr, acc, p, 'monthly') * 12 > PS.accountPrice(pr, acc, p, 'yearly') ? `<div class="notice">${t('bill.yearHint', {y: PS.money(PS.accountPrice(pr, acc, p, 'yearly'), pr.currency), m: PS.money(Math.round(PS.accountPrice(pr, acc, p, 'monthly') * 1200) / 100, pr.currency), s: PS.money(Math.round((PS.accountPrice(pr, acc, p, 'monthly') * 12 - PS.accountPrice(pr, acc, p, 'yearly')) * 100) / 100, pr.currency)})}<div style="margin-top:8px"><button class="btn sm p" id="toYearly">${t('bill.toYearly')}</button></div></div>` : ''}
+        ${!PS.shopifyOn(PS.payCfg) && acc.cycle === 'monthly' && PS.savePct(p) > 0 && PS.accountPrice(pr, acc, p, 'monthly') * 12 > PS.accountPrice(pr, acc, p, 'yearly') ? `<div class="notice">${t('bill.yearHint', {y: PS.money(PS.accountPrice(pr, acc, p, 'yearly'), pr.currency), m: PS.money(Math.round(PS.accountPrice(pr, acc, p, 'monthly') * 1200) / 100, pr.currency), s: PS.money(Math.round((PS.accountPrice(pr, acc, p, 'monthly') * 12 - PS.accountPrice(pr, acc, p, 'yearly')) * 100) / 100, pr.currency)})}<div style="margin-top:8px"><button class="btn sm p" id="toYearly">${t('bill.toYearly')}</button></div></div>` : ''}
       </div>
+      ${PS.shop.box(acc, pr)}
       ${!['trial', 'active'].includes(acc.status) ? `<div class="card"><h3>${t('bill.change')}</h3><p class="small mut">${t('bill.rebuyP')}</p><button class="btn p" id="rebuy">${t('lockApp.btn')}</button></div>` : `<form class="card" id="changePlan"><h3>${t('bill.change')}</h3>
-        <label for="cpPlan">${t('co.plan')}</label><select id="cpPlan" name="plan">${pr.plans.map(x => `<option value="${x.id}" ${x.id === planOf().id ? 'selected' : ''}>${t('plan.' + x.id)} — ${PS.money(x.monthly, pr.currency)} ${t('plan.perMonth')} / ${PS.money(PS.yearPrice(x), pr.currency)} ${t('plan.perYear')}</option>`).join('')}</select>
-        <label for="cpCycle">${t('cycle')}</label><select id="cpCycle" name="cycle"><option value="monthly" ${acc.cycle === 'monthly' ? 'selected' : ''}>${t('cycle.monthly')}</option><option value="yearly" ${acc.cycle === 'yearly' ? 'selected' : ''}>${t('cycle.yearlySave', {n: PS.maxSave(pr)})}</option></select>
+        <label for="cpPlan">${t('co.plan')}</label><select id="cpPlan" name="plan">${pr.plans.map(x => `<option value="${x.id}" ${x.id === planOf().id ? 'selected' : ''}>${t('plan.' + x.id)} — ${PS.shop.planText(x) || `${PS.money(x.monthly, pr.currency)} ${t('plan.perMonth')} / ${PS.money(PS.yearPrice(x), pr.currency)} ${t('plan.perYear')}`}</option>`).join('')}</select>
+        <label for="cpCycle">${t('cycle')}</label><select id="cpCycle" name="cycle"><option value="monthly" ${acc.cycle === 'monthly' ? 'selected' : ''}>${t('cycle.monthly')}</option>${PS.shop.monthlyOnly() ? '' : `<option value="yearly" ${acc.cycle === 'yearly' ? 'selected' : ''}>${t('cycle.yearlySave', {n: PS.maxSave(pr)})}</option>`}</select>
         <button class="btn p" type="submit" style="margin-top:12px">${t('bill.apply')}</button>
-        <p class="tiny mut" style="margin:8px 0 0">${PS.api.live ? t('bill.liveNote') : t('co.payTest')}</p>
+        <p class="tiny mut" style="margin:8px 0 0">${PS.shopifyOn(PS.payCfg) ? t('s.coNote') : PS.api.live ? t('bill.liveNote') : t('co.payTest')}</p>
         ${acc.stripe ? `<button class="btn sm" type="button" id="portal" style="margin-top:8px">${t('bill.portal')}</button>` : ''}
       </form>`}
       ${can('ai') ? `<div class="card">${PS.geminiKey() ? `<h3 style="margin-top:0">${t('gm.h')}</h3><p class="small">✓ ${t('gm.connected', {m: esc(PS.geminiModel())})}</p><p class="tiny mut">${t('gm.safe')}</p><div class="row" style="gap:8px"><button class="btn sm" data-gmchange>${t('gm.change')}</button><button class="btn sm" data-gmdel2>${t('gm.del')}</button></div>` : gmSetup()}</div>` : ''}
@@ -497,11 +504,12 @@ Goal / notes: ${f.goal || '-'}`;
     notify({ type: 'mine', prod: p.name, from: p.me, to: price });
     p.me = price;
     p.hist.push({ t: Date.now(), me: price, c: Object.fromEntries(prices(p).map(l => [l.cid, l.price])) });
-    await save();
+    return save();
   };
 
   /* ---------- draw + bind ---------- */
   const draw = () => {
+    if (!V[tab] || !PS.hud.tabs(TABS).some(x => x[0] === tab)) tab = 'dash';   // some pages exist in dark mode only
     PS.ls.set('tab', tab);
     const keepAgent = document.getElementById('agentBox')?.firstChild;
     root().innerHTML = shell(V[tab] ? V[tab]() : V.dash());
@@ -561,7 +569,7 @@ Goal / notes: ${f.goal || '-'}`;
     });
     el.querySelector('#tutAgain')?.addEventListener('click', () => tutorial(0));
     el.querySelector('#tutBtn')?.addEventListener('click', () => tutorial(0));
-    PS.bindRequestForm(el);
+    PS.bindRequestForm(el); PS.shop.bind(el, acc);
     el.querySelector('#pPick')?.addEventListener('change', e => { selPid = e.target.value; draw(); });
     el.querySelector('#strat')?.addEventListener('change', e => { strategy = e.target.value; draw(); });
     const cm = () => { const p = curProd(); p.cost = +el.querySelector('#spCost').value || p.cost; p.margin = +el.querySelector('#spMargin').value; save(); draw(); };
@@ -614,7 +622,7 @@ Goal / notes: ${f.goal || '-'}`;
       const company = el.querySelector('#acCompany').value.trim().slice(0, 80);
       if (!company){ el.querySelector('#acCompany').focus(); return PS.toast(t('err.company')); }
       await updateAcc({ company, name: el.querySelector('#acName').value.trim() || acc.name }); PS.toast(t('saved')); draw(); });
-    el.querySelector('#cancelSub')?.addEventListener('click', async () => { if (await PS.confirm(t('bill.cancel'), t('bill.cancelQ'))){ try{ const r = await PS.api.cancel(); acc = await PS.api.me(); PS.toast(r?.at_period_end ? t('bill.cancelEnd', {d: PS.date(acc.renews)}) : t('saved')); }catch{ PS.toast(t('err.save')); } // cancelled at once (no paid period left): back to the locked screen
+    el.querySelector('#cancelSub')?.addEventListener('click', async () => { if (acc.payMethod === 'shopify' && acc.status === 'active') return PS.shop.manage(); if (await PS.confirm(t('bill.cancel'), t('bill.cancelQ'))){ try{ const r = await PS.api.cancel(); acc = await PS.api.me(); PS.toast(r?.at_period_end ? t('bill.cancelEnd', {d: PS.date(acc.renews)}) : t('saved')); }catch{ PS.toast(t('err.save')); } // cancelled at once (no paid period left): back to the locked screen
       acc.status === 'cancelled' ? PS.render() : draw(); } });
     el.querySelector('#agentFab').addEventListener('click', () => can('ai') ? PS.agentToggle() : PS.modal(locked('ai').replace('class="lock"', 'class="lock" style="border:0;margin:0"'), (m, close) => m.querySelector('[data-upgrade]')?.addEventListener('click', () => { close(null); upgradeTo('ai'); })));
     el.querySelectorAll('[data-upgrade]').forEach(b => b.addEventListener('click', () => { const p = pricing.plans.find(x => x.id === b.dataset.upgrade); if (p) changeSub(p.id, acc.cycle); }));
@@ -625,6 +633,7 @@ Goal / notes: ${f.goal || '-'}`;
   const changeSub = async (planId, cyc) => {
     if (!isBoss()) return PS.toast(t('x.bossOnly'));
     const p = pricing.plans.find(x => x.id === planId); if (!p) return;
+    if (PS.shopifyOn(PS.payCfg) && acc.status === 'active' && acc.payMethod === 'shopify') return PS.shop.buy(acc, planId, cyc, true);   // Shopify runs the subscription
     const amount = PS.accountPrice(pricing, acc, p, cyc);
     if (!(await PS.confirm(t('bill.change'), t('bill.confirm', {p: t('plan.' + planId), c: t('cycle.' + cyc), a: PS.money(amount, pricing.currency)})))) return;
     try{ await PS.api.changePlan(planId, cyc); acc = await PS.api.me(); PS.toast(t('bill.done')); }
@@ -750,6 +759,7 @@ Rules you must follow: never invent a price, date or source. Never say a website
 ${PS.api.live ? 'Prices are read from the competitor pages the company entered, or typed in by hand.' : 'THIS IS TEST MODE: price changes are simulated. Say so whenever you talk about prices.'}`;
 
   const renderAgent = () => {
+    emit('chat');
     const box = document.getElementById('agentBox'); if (!box) return;
     if (!agentOpen){ box.innerHTML = ''; return; }
     box.innerHTML = `<div class="card agent" role="dialog" aria-label="${t('ai.title')}"><header>${PS.icon.bot.replace('<svg', '<svg width="22" height="22"')}<strong>${t('ai.title')}</strong><button id="agClose" aria-label="${t('close')}">×</button></header>
@@ -769,20 +779,23 @@ ${PS.api.live ? 'Prices are read from the competitor pages the company entered, 
 
   const ask = async q => {
     chat.push({ k: 'u', text: q }); busy = true;
-    const ans = { k: 'a', text: t('ai.thinking') }; chat.push(ans); renderAgent();
+    const ans = { k: 'a', text: t('ai.thinking') }; chat.push(ans); emit('received', q); renderAgent();
     const setAns = txt => { ans.text = txt; const els = document.querySelectorAll('#msgs .msg.a'); const last = els[els.length - 1]; if (last) last.textContent = txt; else renderAgent(); const m = document.getElementById('msgs'); if (m) m.scrollTop = m.scrollHeight; };
     const s = await PS.getSample();
-    if (!s || !can('ai')){ setAns(offline(q)); busy = false; renderAgent(); return; }
+    if (!s || !can('ai')){ setAns(offline(q)); busy = false; emit('offline'); renderAgent(); return; }
     const hist = chat.filter(m => m.k !== 't' && m !== ans).map(m => ({ role: m.k === 'u' ? 'user' : 'assistant', content: m.text }));
     hist[0] = { role: 'user', content: sys() + '\n\nUser: ' + hist[0].content };
     // ensure alternation
     const msgs = []; hist.forEach(m => { if (msgs.length && msgs[msgs.length - 1].role === m.role) msgs[msgs.length - 1].content += '\n' + m.content; else msgs.push({ ...m }); });
     try{
       abort = new AbortController();
-      const toolList = tools().filter(x => canEdit() || !['propose_price_change', 'add_competitor', 'run_price_check'].includes(x.name)).map(tl => ({ ...tl, execute: async inp => { chat.splice(chat.indexOf(ans), 0, { k: 't', text: '⚙ ' + t('ai.tool') + ': ' + tl.name }); renderAgent(); return await tl.execute(inp || {}); } }));
+      const toolList = tools().filter(x => canEdit() || !['propose_price_change', 'add_competitor', 'run_price_check'].includes(x.name)).map(tl => ({ ...tl, execute: async inp => { chat.splice(chat.indexOf(ans), 0, { k: 't', text: '⚙ ' + t('ai.tool') + ': ' + tl.name }); renderAgent(); emit('tool', tl.name);
+        try{ const r = await tl.execute(inp || {}); emit('tooldone', tl.name); return r; }catch(x){ emit('toolfail', tl.name); throw x; } } }));
+      emit('sent');
       const r = await s(msgs, { tools: toolList, signal: abort.signal, cache: false, onText: x => setAns(x.text || t('ai.thinking')) });
-      setAns(r.text || '…');
+      setAns(r.text || '…'); emit('done');
     }catch(x){
+      emit('error');
       setAns(x?.name === 'AbortError' ? '…' : aiErr(x));
     }
     busy = false; renderAgent();
@@ -826,9 +839,9 @@ ${PS.api.live ? 'Prices are read from the competitor pages the company entered, 
     { tab: 'competitors', sel: '#addComp' },
     { tab: 'products', sel: '#addProd' },
     { tab: 'alerts', sel: '#addAlarm' },
-    { tab: 'dash', sel: '#checkNow' },
+    { tab: 'dash', sel: '#checkNow, #hCmd' },
     { tab: 'smart', sel: '[data-tab="smart"]' },
-    { tab: 'dash', sel: '#agentFab' }
+    { tab: 'dash', sel: '#agentFab, [data-tab="ai"]' }
   ];
   const tutorial = (i = 0) => {
     document.getElementById('tut')?.remove();
@@ -854,7 +867,7 @@ ${PS.api.live ? 'Prices are read from the competitor pages the company entered, 
     box.querySelector('[data-t="back"]')?.addEventListener('click', () => tutorial(i - 1));
     box.querySelector('[data-t="skip"]').addEventListener('click', finish);
     box.addEventListener('keydown', e => { if (e.key === 'Escape') finish(); });
-    const target = st.sel && document.querySelector(st.sel);
+    const target = st.sel && [...document.querySelectorAll(st.sel)].find(x => x.offsetParent || x.getClientRects().length);
     if (target){ target.classList.add('tut-hi'); target.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     box.querySelector('[data-t="next"]').focus();
   };
@@ -868,12 +881,13 @@ ${PS.api.live ? 'Prices are read from the competitor pages the company entered, 
       pricing = await PS.getPricing(); PS.currency = pricing.currency;
       acc = await PS.api.me();
       if (!acc){ await PS.api.logout(); return PS.go('login'); }
+      PS.payCfg = await PS.api.getPayment().catch(() => null); PS.shopPricing(pricing, PS.payCfg);
       if (acc.status === 'suspended'){ await PS.api.logout(); PS.toast(t('err.suspended')); return PS.go('login'); }
       if (acc.status === 'pending' && acc.payMethod === 'transfer') return PS.go('transfer'); // waiting for the bank transfer
       if (inactive(acc)){ // no free use without a purchase
         root().innerHTML = `<div class="lockpage card">${PS.icon.lock.replace('<svg', '<svg width="40" height="40" style="color:var(--claret)"')}
           <h1 style="font-size:30px;margin-top:12px">${t('lockApp.h')}</h1><p class="mut">${t('lockApp.' + (acc.status === 'pending' ? 'pending' : 'ended'))}</p>
-          <div class="row" style="justify-content:center"><button class="btn p" id="toBuy">${t('lockApp.btn')}</button><button class="btn" id="lo">${t('app.logout')}</button></div></div>`;
+          <div class="row" style="justify-content:center"><button class="btn p" id="toBuy">${t('lockApp.btn')}</button><button class="btn" id="lo">${t('app.logout')}</button></div>${PS.shop.box(acc, pricing)}</div>`; PS.shop.bind(root(), acc);
         root().querySelector('#toBuy').addEventListener('click', () => PS.go('checkout'));
         root().querySelector('#lo').addEventListener('click', async () => { await PS.api.logout(); PS.go('home'); });
         return;
@@ -898,6 +912,6 @@ ${PS.api.live ? 'Prices are read from the competitor pages the company entered, 
   };
 
   /* shared with app-plus.js */
-  PS.app = { V, prices, lowest, highest, position, posTag, compName, planOf, can, planWith, locked, save, canEdit, isBoss, okUrl, fold, notify, socInsight, productPicker, curProd, ntfText, aiErr, exportCsv, runCheck, rebind: el => bindRows(el),
+  PS.app = { V, prices, lowest, highest, position, posTag, compName, planOf, can, planWith, locked, save, canEdit, isBoss, okUrl, fold, notify, socInsight, productPicker, curProd, ntfText, aiErr, exportCsv, runCheck, rebind: el => bindRows(el), setMyPrice, gmSetup, showCheck, ask: q => ask(q), get chat(){ return chat; }, get busy(){ return busy; },
     draw: () => draw(), get ws(){ return ws; }, get acc(){ return acc; }, set acc(v){ acc = v; }, get tab(){ return tab; }, set tab(v){ tab = v; }, get pid(){ return selPid; }, set pid(v){ selPid = v; } };
 }

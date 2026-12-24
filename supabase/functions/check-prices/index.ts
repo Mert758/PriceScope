@@ -211,6 +211,7 @@ Deno.serve(async (req) => {
       else { const { data } = await admin.rpc("cron_secret_ok", { s: hdr }); isCron = data === true; }
     }
     if (isCron) {
+      const { error: xe } = await admin.rpc("shopify_expire"); if (xe) console.error("shopify_expire", xe.message); // unpaid Shopify subscriptions
       const { data: accs } = await admin.from("accounts").select("*").in("status", ["trial", "active"]);
       const { data: wss } = await admin.from("workspaces").select("account_id,last_check");
       const lastCheck = new Map((wss || []).map((w) => [w.account_id as string, w.last_check as string | null]));

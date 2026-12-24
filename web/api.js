@@ -83,7 +83,7 @@ window.PS = window.PS || {};
   const local = {
     mode: () => storeMode,
     async init(){
-      try{ if (window.claude?.use) db = await Promise.race([claude.use('db'), new Promise(r => setTimeout(() => r(null), 9000))]); }catch{ db = null; }
+      try{ if (window.claude?.use && !cfg.demo) db = await Promise.race([claude.use('db'), new Promise(r => setTimeout(() => r(null), 9000))]); }catch{ db = null; }
       storeMode = db ? 'db' : 'local';
     },
     signedIn: () => !!session.get(),
@@ -121,9 +121,9 @@ window.PS = window.PS || {};
       // a startup application only counts for the discounted plan (monthly); choosing another plan withdraws it
       if (a.startup && a.startup.status === 'pending' && !(p.id === (pr.startup.plan || 'pro') && cycle === 'monthly')) delete a.startup;
       const amount = PS.accountPrice(pr, a, p, cycle), now = Date.now();
-      Object.assign(a, { plan: p.id, cycle, amount, currency: pr.currency, payMethod: opts.method === 'transfer' ? 'transfer' : 'card' });
+      Object.assign(a, { plan: p.id, cycle, amount, currency: pr.currency, payMethod: ['transfer', 'shopify'].includes(opts.method) ? opts.method : 'card' });
       // launch offer for the first customers (monthly plans, not together with the startup price)
-      if (!a.launch && PS.launchOn(pr) && cycle === 'monthly' && !(a.startup && a.startup.status !== 'rejected')
+      if (!a.launch && opts.method !== 'shopify' && PS.launchOn(pr) && cycle === 'monthly' && !(a.startup && a.startup.status !== 'rejected')
           && list.filter(x => x.launch).length < (+pr.launch.limit || 0)){
         const start = !a.trialEnds && pr.trialDays > 0 ? now + pr.trialDays * DAY : now;
         a.launch = { pct: +pr.launch.pct, months: +pr.launch.months, until: start + pr.launch.months * 30 * DAY - DAY };
@@ -255,6 +255,16 @@ window.PS = window.PS || {};
       await saveAccounts(list); await trackPeak(list);
     },
     async adminDelete(id){ await saveAccounts((await accounts()).filter(x => x.id !== id)); try{ await store.del('ws_' + id); }catch{} },
+    /* Shopify in test mode: links are only stored; the store isn't read and nothing is sold */
+    async shopifySetup(o){
+      const pr = await local.getPricing(), products = {};
+      for (const p of pr.plans) for (const c of ['monthly', 'yearly']){ const u = String(o.products[p.id + '_' + c] || '').trim(); if (!u){ if (c === 'monthly') throw fail('shopify_product', p.id); continue; }
+        if (!/^(https:\/\/)?[^\s/]+\.[^\s/]+\/(.*\/)?products\/[^/\s]+/i.test(u)) throw Object.assign(fail('shopify_product'), { detail: p.id }); products[p.id + '_' + c] = { url: /^https:/.test(u) ? u : 'https://' + u, variant: '', price: c === 'yearly' ? PS.yearPrice(p) : p.monthly, cur: pr.currency, title: '', plan: 'test' }; }
+      await store.set('payment', { ...(await local.getPayment()), card: true, shopify: { enabled: o.enabled !== false, products } }); return { ok: true, products };
+    },
+    async shopifyOff(){ const p = await local.getPayment(); await store.set('payment', { ...p, shopify: { ...(p.shopify || {}), enabled: false } }); },
+    shopifyBuy: async () => ({ simulated: true }),
+    async shopifyClaim(){ throw fail('claim_none'); },
     async getAdmin(key){ return (await store.get('admin_' + key)) || {}; },
     /* the admin's own free account (Pro, never expires); opens the program with it */
     async adminFreeAccount(){
@@ -287,7 +297,7 @@ window.PS = window.PS || {};
   let sb = null, sess = null, adminFlag = null, known = null, chan = null;
   const ms = v => v ? new Date(v).getTime() : null;
   const mapAcc = r => r && ({ id: r.id, email: r.email, country: r.country || '', company: r.company, name: r.name, sector: r.sector, plan: r.plan, cycle: r.cycle,
-    amount: +r.amount, currency: r.currency, status: r.status, created: ms(r.created_at), trialEnds: ms(r.trial_ends), renews: ms(r.renews), stripe: !!r.stripe_subscription,
+    amount: +r.amount, currency: PS.curSym(r.currency), status: r.status, created: ms(r.created_at), trialEnds: ms(r.trial_ends), renews: ms(r.renews), stripe: !!r.stripe_subscription,
     startup: r.startup || null, comp: !!r.comp, payMethod: r.pay_method || 'card',
     launch: r.launch ? { pct: +r.launch.pct, months: +r.launch.months, until: ms(r.launch.until), code: r.launch.code || '' } : null });
   const fnErr = async (error) => {
@@ -361,6 +371,7 @@ window.PS = window.PS || {};
     async startTrial(planId, cycle, opts = {}){
       const r = await invoke('billing', { action: 'checkout', plan: planId, cycle, method: opts.method || 'card', country: opts.country || '', code: opts.code || '', origin: location.origin + location.pathname.replace(/index\.html$/, '') });
       if (r?.url){ location.href = r.url; return { redirect: true }; }
+      if (r?.mode === 'shopify'){ if (r.trial) return { ok: true }; PS.ls.set('shopWait', Date.now()); location.href = r.url; return { redirect: true }; }
       if (r?.mode === 'transfer') return { ok: true, transfer: true, pending: !r.trial };
       if (r?.mode === 'paddle'){ const p = await PS.paddleCheckout(r); return { ok: true, paddle: true, completed: p.completed }; }
       return { ok: true };
@@ -503,6 +514,10 @@ window.PS = window.PS || {};
     async cancel(){ return invoke('billing', { action: 'cancel' }); },
     async capacityOk(){ const { data, error } = await sb.rpc('capacity_ok'); return error ? true : data !== false; },
     paddleSetup: o => invoke('billing', { action: 'paddle_setup', ...o }),
+    shopifySetup: o => invoke('billing', { action: 'shopify_setup', ...o }),
+    shopifyOff: () => invoke('billing', { action: 'shopify_off' }),
+    shopifyBuy: (plan, cycle) => invoke('billing', { action: 'shopify_buy', plan, cycle }),
+    shopifyClaim: (email, order) => invoke('billing', { action: 'shopify_claim', email, order }),
     paddleOff: () => invoke('billing', { action: 'paddle_off' }),
     async storeProducts(platform, origin){ const r = await invoke('store-import', { platform, url: origin }); return r?.items || []; },
     async portal(){ const r = await invoke('billing', { action: 'portal' }); if (r?.url) location.href = r.url; },
@@ -567,7 +582,7 @@ window.PS = window.PS || {};
     },
     async listPayments(){
       const { data } = await sb.from('payments').select('*').order('ts', { ascending: false }).limit(1000);
-      return (data || []).map(p => ({ id: p.id, acc: p.account_id, company: p.company, plan: p.plan, cycle: p.cycle, amount: +p.amount, currency: p.currency, kind: p.kind, ts: ms(p.ts) }));
+      return (data || []).map(p => ({ id: p.id, acc: p.account_id, company: p.company, plan: p.plan, cycle: p.cycle, amount: +p.amount, currency: PS.curSym(p.currency), kind: p.kind, ts: ms(p.ts) }));
     },
     async adminUpdate(id, patch){
       const cur = (await sb.from('accounts').select('cycle, status, startup').eq('id', id).maybeSingle()).data;

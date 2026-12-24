@@ -19,7 +19,7 @@
   const warnings = (D) => {
     const { accs, reqs, limits, payout } = D, now = Date.now(), w = [];
     const act = accs.filter(a => ['trial', 'active'].includes(a.status)).length, max = +limits.maxCustomers || 0;
-    if (!payout.iban && !payout.stripeEmail) w.push(['r', t('adm.w.payout'), 'payout']);
+    if (!payout.iban && !payout.stripeEmail && !PS.shopifyOn(D.payment)) w.push(['r', t('adm.w.payout'), 'payout']);
     if (max && act >= max) w.push(['r', t('adm.w.full', {n: act, m: max}), 'settings']);
     else if (max && act >= max * 0.9) w.push(['', t('adm.w.near', {n: act, m: max}), 'settings']);
     const due = accs.filter(a => a.status === 'past_due'); if (due.length) w.push(['r', t('adm.w.pastDue', {n: due.length}), 'customers']);
@@ -38,10 +38,13 @@
     const active = accs.filter(a => a.status === 'active'), trials = accs.filter(a => a.status === 'trial');
     const now = accs.filter(a => ['trial', 'active'].includes(a.status)).length;
     const peak = Math.max(now, +D.stats.peak || 0), max = +D.limits.maxCustomers || 0;
-    const mrr = active.reduce((s, a) => s + mrrOf(a), 0);
+    // different currencies are never added up: sums use the currency of the plans, the rest is shown separately
+    const mine = x => PS.curSym(x.currency) === PS.curSym(pr.currency), other = {}; pays.filter(p => !mine(p)).forEach(p => { other[p.currency] = (other[p.currency] || 0) + p.amount; });
+    const otherTxt = Object.entries(other).filter(e => e[1]).map(([c, v]) => '+ ' + PS.money(Math.round(v * 100) / 100, c)).join(' ');
+    const mrr = active.filter(mine).reduce((s, a) => s + mrrOf(a), 0);
     const thisM = monthKey(Date.now());
-    const rev = k => pays.filter(p => monthKey(p.ts) === k).reduce((s, p) => s + p.amount, 0);
-    const total = pays.reduce((s, p) => s + p.amount, 0);
+    const rev = k => pays.filter(p => mine(p) && monthKey(p.ts) === k).reduce((s, p) => s + p.amount, 0);
+    const total = pays.filter(mine).reduce((s, p) => s + p.amount, 0);
     const months = Array.from({length: 6}, (_, i) => thisM - 5 + i).map(k => ({ k, v: rev(k), label: new Date(Math.floor(k / 12), k % 12, 1).toLocaleDateString(PS.locale(), {month: 'short'}) }));
     const top = Math.max(1, ...months.map(m => m.v));
     const open = D.reqs.filter(r => r.status === 'open').length, W = warnings(D);
@@ -62,7 +65,7 @@
     <div class="grid kpis">
       ${kpi(PS.money(Math.round(rev(thisM) * 100) / 100, pr.currency), t('adm.k.thisMonth'))}
       ${kpi(PS.money(Math.round(rev(thisM - 1) * 100) / 100, pr.currency), t('adm.k.lastMonth'))}
-      ${kpi(PS.money(Math.round(total * 100) / 100, pr.currency), t('adm.k.total'))}
+      ${kpi(PS.money(Math.round(total * 100) / 100, pr.currency), t('adm.k.total'), esc(otherTxt))}
       ${kpi(PS.money(Math.round(mrr), pr.currency), 'MRR', 'ARR ' + PS.money(Math.round(mrr * 12), pr.currency))}
     </div>
     <div class="grid g2" style="align-items:start;margin-top:20px">
@@ -98,6 +101,7 @@
   V.payout = (pr, accs, pays, c, D) => {
     const v = D.payout, f = (k, l, ty = 'text', ph = '', ac = 'off') => `<div><label for="po_${k}">${esc(l)}</label><input id="po_${k}" name="${k}" type="${ty}" value="${esc(v[k] || '')}" placeholder="${esc(ph)}" autocomplete="${ac}"></div>`;
     return `<h1 style="font-size:32px">${t('adm.payout')}</h1><p class="mut">${t('adm.payoutP')}</p>
+    ${PS.shop.adminCard(pr, D)}
     <div class="grid g2" style="align-items:start">
       <form class="card" id="poForm">
         <h3>${t('adm.po.bank')}</h3>
@@ -163,7 +167,7 @@
   V.health = (pr, accs, pays, c, D) => { const h = D.health; if (!h) return `<h1 style="font-size:32px">${t('adm.health')}</h1><div class="notice">${t('x.e.live_only')}</div>`;
     const last = h.runs[0], company = id => accs.find(a => a.id === id)?.company || t('x.ad.own'), k = (v, l, bad) => `<div class="card kpi"><div class="v ${bad ? 'up' : ''}">${v}</div><div class="l">${l}</div></div>`;
     const tb = (cols, rows) => `<div class="scroll"><table><thead><tr>${cols.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length}" class="mut">${t('x.none')}</td></tr>`}</tbody></table></div>`;
-    return `<h1 style="font-size:32px">${t('adm.health')}</h1><div class="grid kpis">${k(last ? PS.dt(last.t) : '–', t('x.ad.lastRun'), !last)}${k(PS.num(h.links), t('x.ad.links'))}${k(h.links ? PS.num((h.links - h.bad) / h.links * 100, 0) + '%' : '–', t('x.ad.okRate'), h.links && h.bad / h.links > .3)}${k(D.payment.paddle?.enabled ? '✓' : '–', 'Paddle')}${k(D.chan?.email ? '✓' : '–', t('x.ad.email'))}${k(D.chan?.push ? '✓' : '–', t('push.h'))}</div>
+    return `<h1 style="font-size:32px">${t('adm.health')}</h1><div class="grid kpis">${k(last ? PS.dt(last.t) : '–', t('x.ad.lastRun'), !last)}${k(PS.num(h.links), t('x.ad.links'))}${k(h.links ? PS.num((h.links - h.bad) / h.links * 100, 0) + '%' : '–', t('x.ad.okRate'), h.links && h.bad / h.links > .3)}${k(PS.shopifyOn(D.payment) ? '✓' : '–', 'Shopify')}${k(D.chan?.email ? '✓' : '–', t('x.ad.email'))}${k(D.chan?.push ? '✓' : '–', t('push.h'))}</div>
     <div class="card" style="margin-top:20px"><h3>${t('x.ad.runs')}</h3>${tb([t('adm.date'), t('adm.kind'), t('adm.customers'), t('x.ad.checked'), t('x.ad.found'), t('x.chg'), t('x.ad.errs'), t('x.ad.secs')], h.runs.map(r => [PS.dt(r.t), t(r.kind === 'manual' ? 'x.ad.manual' : 'x.ad.sched'), r.accounts, r.checked, r.found, r.changes, r.errors ? `<span class="tag r">${r.errors}</span>` : 0, r.end ? PS.num((r.end - r.t) / 1000, 0) : '–']))}</div>
     <div class="card" style="margin-top:20px"><h3>${t('x.ad.errH')}</h3>${tb([t('adm.date'), t('co.company'), t('col.status'), t('x.ad.reason')], h.errors.map(e => [PS.dt(e.t), esc(company(e.account_id)), `<span class="tag r">${t('x.st.' + e.status)}</span>`, `<span class="small">${esc(e.error)}</span>`]))}</div>
     <div class="card" style="margin-top:20px"><h3>${t('x.t.log')}</h3>${tb([t('adm.date'), t('x.t.who'), t('x.t.what')], h.audit.map(l => [PS.dt(l.ts), esc(l.actor), esc(PS.auditText(l))]))}</div>`; };
@@ -236,7 +240,7 @@
     </tbody></table></div></div>`;
 
   V.payments = (pr, accs, pays) => {
-    const total = pays.reduce((s, p) => s + p.amount, 0);
+    const total = pays.filter(p => PS.curSym(p.currency) === PS.curSym(pr.currency)).reduce((s, p) => s + p.amount, 0);
     return `<h1 style="font-size:32px">${t('adm.payments')}</h1><p class="mut">${t('adm.payTotal', {n: pays.length, s: PS.money(total, pr.currency)})}</p><div class="card">${payTable(pays, pr)}</div>`;
   };
 
@@ -269,9 +273,10 @@
     const payment = await PS.api.getPayment().catch(() => ({ ...PS.DEFAULT_PAYMENT }));
     const accs = all.filter(a => !a.comp); // the admin's own free account is not a customer
     const adminUser = await PS.api.adminUser().catch(() => '');
+    const spAdmin = await PS.api.getAdmin('shopify').catch(() => ({}));
     const pdSaved = !!(await PS.api.getAdmin('paddle').catch(() => ({})))?.apiKey;
     const [codes, news, health, chan] = await Promise.all([atab === 'codes' ? PS.api.listCodes() : [], atab === 'news' ? PS.api.getNews() : {}, atab === 'health' ? PS.api.health() : null, atab === 'health' ? PS.api.channels().catch(() => null) : null]);
-    const D = { codes, news, health, chan, accs, reqs, stats, limits, payout, payment, adminUser, pdSaved };
+    const D = { spAdmin, codes, news, health, chan, accs, reqs, stats, limits, payout, payment, adminUser, pdSaved };
     PS.currency = pr.currency;
     const badge = { requests: reqs.filter(r => r.status === 'open').length, overview: warnings(D).filter(w => w[0] === 'r').length };
     root().innerHTML = head() + `<div class="shell"><nav class="side" aria-label="admin">${TABS.map(([k, ic]) => `<button data-at="${k}" class="${atab === k ? 'on' : ''}">${PS.icon[ic]}<span>${t('adm.' + k)}</span>${badge[k] ? `<span class="cnt">${badge[k]}</span>` : ''}</button>`).join('')}</nav>
@@ -306,6 +311,7 @@
       if (!v.card && !v.transfer) return err.textContent = t('adm.pm.errNone');
       if (v.transfer && (!v.iban || !v.holder)) return err.textContent = t('adm.pm.errIban');
       try{ await PS.api.savePayment({ ...D.payment, ...v }); PS.toast(t('saved')); draw(); }catch{ err.textContent = t('err.save'); } });
+    PS.shop.bindAdmin(el, pr, D, draw);
     el.querySelector('#pdForm')?.addEventListener('submit', async e => { e.preventDefault();
       const f2 = e.target, err = el.querySelector('#pdErr'); err.textContent = '';
       if (!PS.api.live || !PS.api.paddleSetup) return err.textContent = t('pd.liveOnly');

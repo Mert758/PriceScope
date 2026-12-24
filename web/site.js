@@ -170,7 +170,7 @@
   /* launch offer: places left for the first customers */
   PS.launchSpots = 0;
   PS.loadLaunch = async () => { try{ PS.launchSpots = await PS.api.launchLeft(); }catch{ PS.launchSpots = 0; } };
-  const launchOk = pr => PS.launchOn(pr) && PS.launchSpots > 0;
+  const launchOk = pr => !PS.shopifyOn(PS.payCfg) && PS.launchOn(pr) && PS.launchSpots > 0;
   const launchBanner = pr => launchOk(pr) ? `<div class="card lobanner row" style="margin-top:18px;justify-content:space-between">
       <div style="flex:1;min-width:260px"><span class="tag">🎉 ${t('lo.tag')}</span><h3 style="margin:8px 0 4px">${t('lo.h', {n: pr.launch.limit, p: pr.launch.pct, m: pr.launch.months})}</h3>
         <p class="small mut" style="margin:0">${t('lo.p', {m: pr.launch.months})}</p></div>
@@ -214,7 +214,8 @@
   /* ---------------- HOME ---------------- */
   PS.views.home = async () => {
     if (PS.api.signedIn() && !PS.pendingSec){ const me = await PS.api.me().catch(() => null); if (PS.accActive(me)) return PS.go('app'); }
-    const [pr] = await Promise.all([PS.getPricing(), PS.loadContact(), PS.loadLaunch()]);
+    const [pr] = await Promise.all([PS.getPricing(), PS.loadContact(), PS.loadLaunch(), PS.api.getPayment().then(p => { PS.payCfg = p; }).catch(() => {})]);
+    PS.shopPricing(pr, PS.payCfg);
     PS.currency = pr.currency;
     const demoRows = [[t('home.you'),1500,'me'],[t('home.rival',{x:'A'}),1640,''],[t('home.rival',{x:'B'}),1890,''],[t('home.rival',{x:'C'}),1420,'low'],[t('home.rival',{x:'D'}),1760,'']];
     const max = Math.max(...demoRows.map(r => r[1])), minV = Math.min(...demoRows.map(r => r[1])) * 0.97;
@@ -230,7 +231,7 @@
         <div class="row"><button class="btn p" data-sec="pricing">${t('home.cta', {n: pr.trialDays})}</button><button class="btn" data-sec="features">${t('home.more')}</button></div>
         <p class="tiny mut" style="margin-top:12px">${t('home.note3', {n: pr.trialDays})}</p>
       </div>
-      <div class="pic"><img src="img/hero.jpg" alt="${t('img.hero')}"></div>
+      <div class="pic">${PS.isDark() ? `<canvas class="core" data-core aria-hidden="true"></canvas>` : `<img src="img/hero.jpg" alt="${t('img.hero')}">`}</div>
     </div></section>
 
     <section class="band"><div class="wrap split">
@@ -343,7 +344,7 @@
     </main>` + footer();
 
     const el = root();
-    bindCommon(el);
+    bindCommon(el); el.querySelectorAll('[data-core]').forEach(c => PS.hud.core(c));
     PS.bindRequestForm(el);
     el.querySelectorAll('[data-cyc]').forEach(b => b.addEventListener('click', () => { cycle = b.dataset.cyc; PS.ls.set('cycle', cycle); PS.render(); }));
     el.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => { pickedPlan = b.dataset.buy; PS.pickedPlan = true; PS.startupMode = false; PS.go('checkout'); }));
@@ -381,12 +382,17 @@
 
   /* ---------------- CHECKOUT (buy = sign up + start the free trial) ---------------- */
   const errText = code => t({ exists: 'err.exists', login: 'err.login', suspended: 'err.suspended', pass: 'err.pass', confirm: 'err.confirm',
-    payments_not_configured: 'err.payNotReady', already_subscribed: 'err.already', capacity_full: 'err.capacity', too_many: 'err.tooMany', startup_invalid: 'co.stErrDate', transfer_off: 'err.transferOff', notadmin: 'err.notAdmin', paddle_load: 'pd.load', paddle: 'pd.load', email: 'err.email', fill: 'err.fill', network: 'err.network', code_invalid: 'x.e.code_invalid', code_monthly: 'x.e.code_monthly', live_only: 'x.e.live_only', invite_invalid: 'x.e.invite_invalid', invite_other_email: 'x.e.invite_other_email', has_subscription: 'x.e.has_subscription', already_member: 'x.e.already_member', subscription_required: 'x.e.subscription_required' }[code] || 'err.try');
+    payments_not_configured: 'err.payNotReady', already_subscribed: 'err.already', capacity_full: 'err.capacity', too_many: 'err.tooMany', startup_invalid: 'co.stErrDate', transfer_off: 'err.transferOff', notadmin: 'err.notAdmin', paddle_load: 'pd.load', paddle: 'pd.load', email: 'err.email', fill: 'err.fill', network: 'err.network', code_invalid: 'x.e.code_invalid', code_monthly: 'x.e.code_monthly', live_only: 'x.e.live_only', shopify_cycle: 's.noYear', shopify_manage: 's.manage', invite_invalid: 'x.e.invite_invalid', invite_other_email: 'x.e.invite_other_email', has_subscription: 'x.e.has_subscription', already_member: 'x.e.already_member', subscription_required: 'x.e.subscription_required' }[code] || 'err.try');
 
   const COUNTRIES = ['TR','AZ','DE','NL','GB','US','FR','ES','IT','AT','BE','CH','SE','RU','AE','SA','QA','KZ','UZ','CA','AU','OTHER'];
   const cName = c => c === 'OTHER' ? t('pay.other') : (() => { try{ return new Intl.DisplayNames([PS.locale()], { type: 'region' }).of(c); }catch{ return c; } })();
+  /* with Shopify the price is the one of the product in the store, and the store's own discounts apply */
+  const shopSummary = (pr, p, cyc, usedTrial) => { const it = PS.shopItem(PS.payCfg, p.id, cyc), m = v => PS.money(v, ({ USD: '$', EUR: '€', GBP: '£', TRY: 'TL' })[it.cur] || it.cur), trial = !usedTrial && pr.trialDays > 0;
+    return `<div class="sum"><span>${t('plan.' + p.id)}</span><strong>${m(it.price)} ${t(cyc === 'yearly' ? 'plan.perYear' : 'plan.perMonth')}</strong></div>${trial ? `<div class="sum down"><span>${t('co.trialLine', { n: pr.trialDays })}</span><span>${m(0)}</span></div>` : ''}
+      <div class="sum" style="font-weight:800;font-size:20px;border-top:1px solid var(--line);margin-top:6px;padding-top:10px"><span>${t('co.today')}</span><span>${m(trial ? 0 : it.price)}</span></div><p class="tiny mut" style="margin:6px 0 0">${t(trial ? 's.sumTrial' : 's.sumNow', { d: PS.date(Date.now() + pr.trialDays * 864e5) })}</p>`; };
   const orderSummary = (pr, planId, cyc, usedTrial, st, country) => {
     const p = pr.plans.find(x => x.id === planId) || pr.plans[0];
+    if (PS.shopifyOn(PS.payCfg) && curMethod(PS.payCfg) !== 'transfer'){ if (PS.shopItem(PS.payCfg, p.id, cyc)) return shopSummary(pr, p, cyc, usedTrial); return `<p class="small">${t('s.noYear')}</p>`; }
     const full = p.monthly * 12, y0 = PS.yearPrice(p);
     const stOn = st && cyc === 'monthly' && p.id === (pr.startup.plan || 'pro') && pr.startup.enabled;
     const mo0 = stOn ? +pr.startup.monthly : p.monthly;
@@ -434,7 +440,7 @@
 
   PS.views.checkout = async () => {
     const [pr, pay] = await Promise.all([PS.getPricing(), PS.api.getPayment().catch(() => ({ ...PS.DEFAULT_PAYMENT })), PS.loadContact(), PS.loadLaunch()]);
-    PS.currency = pr.currency; PS.payCfg = pay;
+    PS.currency = pr.currency; PS.payCfg = pay; PS.shopPricing(pr, pay);
     const me = PS.api.signedIn() ? await PS.api.me().catch(() => null) : null;
     if (me && ['trial', 'active'].includes(me.status) && !(me.status === 'trial' && me.trialEnds && me.trialEnds < Date.now())) return PS.go('app');
     const cont = !!me; // already has an account: only the payment step is left
@@ -448,6 +454,7 @@
     if (cont && !PS.pickedPlan) { pickedPlan = me.plan || pending?.plan || pickedPlan; cycle = me.cycle || cycle; }
     const usedTrial = cont && !!me.trialEnds;
     if (!pr.plans.find(p => p.id === pickedPlan)) pickedPlan = pr.plans[0]?.id;
+    if (PS.shop.monthlyOnly()) cycle = 'monthly';
     const live = PS.api.live;
     root().innerHTML = header() + `<main class="narrow" style="max-width:900px">
       ${live ? '' : steps(1)}
@@ -460,7 +467,7 @@
           <label for="coPlan">${t('co.plan')}</label>
           <select id="coPlan" name="plan" ${stNew ? 'disabled' : ''}>${pr.plans.map(p => `<option value="${p.id}" ${p.id===pickedPlan?'selected':''}>${t('plan.'+p.id)} — ${PS.money(p.monthly, pr.currency)} ${t('plan.perMonth')}</option>`).join('')}</select>
           <label>${t('cycle')}</label>
-          <div class="cycle" role="group"><button type="button" data-cyc="monthly" class="${cycle==='monthly'?'on':''}">${t('cycle.monthly')}</button>${stNew ? '' : `<button type="button" data-cyc="yearly" class="${cycle==='yearly'?'on':''}">${t('cycle.yearlySave', {n: PS.maxSave(pr)})}</button>`}</div>
+          <div class="cycle" role="group"><button type="button" data-cyc="monthly" class="${cycle==='monthly'?'on':''}">${t('cycle.monthly')}</button>${stNew || PS.shop.monthlyOnly() ? '' : `<button type="button" data-cyc="yearly" class="${cycle==='yearly'?'on':''}">${t('cycle.yearlySave', {n: PS.maxSave(pr)})}</button>`}</div>
           ${stNew ? `<input type="hidden" name="plan" value="${esc(pickedPlan)}">
           <fieldset class="card stbox"><legend>🚀 ${t('co.stH')}</legend>
             <p class="tiny mut" style="margin:0">${t('co.stP', {n: pr.startup.maxMonths})}</p>
@@ -486,9 +493,9 @@
         <div class="card" style="position:sticky;top:80px">
           <h3>${t('co.summary')}</h3>
           <div id="coSum"></div>
-          ${stNew || stApp ? '' : `<label for="coCode">${t('x.code')} <span class="mut" style="font-weight:400">(${t('co.optional')})</span></label><div class="row" style="flex-wrap:nowrap;gap:8px"><input id="coCode" name="code" maxlength="30" autocomplete="off" style="text-transform:uppercase"><button class="btn sm" type="button" id="coApply">${t('bill.apply')}</button></div><div class="tiny" id="coCodeMsg" role="status"></div>`}
+          ${stNew || stApp || PS.shopifyOn(pay) ? '' : `<label for="coCode">${t('x.code')} <span class="mut" style="font-weight:400">(${t('co.optional')})</span></label><div class="row" style="flex-wrap:nowrap;gap:8px"><input id="coCode" name="code" maxlength="30" autocomplete="off" style="text-transform:uppercase"><button class="btn sm" type="button" id="coApply">${t('bill.apply')}</button></div><div class="tiny" id="coCodeMsg" role="status"></div>`}
           ${methodPick(pay, curMethod(pay))}
-          <div class="notice ${live ? '' : 'w'} small">${live ? t('co.payLive') : t('co.payTest')}</div>
+          <div class="notice ${live ? '' : 'w'} small">${PS.shopifyOn(pay) ? t('s.coNote') : live ? t('co.payLive') : t('co.payTest')}</div>
           <button class="btn p" style="width:100%" type="submit" id="coPay">${live ? (usedTrial ? t('co.payNow') : t('co.pay')) : t('co.toPay')} →</button>
           <div class="err" id="coErr" role="alert"></div>
           <p class="tiny mut" style="margin:6px 0 0">${t('co.terms')}</p>
@@ -585,6 +592,12 @@
     const stOn = !!(me.startup && ['pending', 'approved'].includes(me.startup.status));
     const P = pr.plans.find(p => p.id === planId) || pr.plans[0], due = PS.accountPrice(pr, { ...me, country: pend.country ?? me.country, code: pend.code }, P, cyc);
     const method = curMethod(pay);
+    if (PS.shopifyOn(pay) && method !== 'transfer'){ PS.payCfg = pay;
+      root().innerHTML = header() + `<main class="narrow" style="max-width:900px">${steps(2)}<h1 style="font-size:36px">${t('pay.h')}</h1><div class="notice w small">${t('pay.testNote')}</div><div class="card"><h3>${t('co.summary')}</h3>${orderSummary(pr, planId, cyc, usedTrial, stOn)}<p class="small">${t('s.coNote')}</p>${methodPick(pay, 'card')}<div class="row" style="margin-top:12px"><button class="btn p" id="pyS">${trial ? t('pay.btnTrial') : t('s.pay')}</button><button class="btn" id="pyBack">← ${t('pay.change')}</button></div><div class="err" id="pyErr" role="alert"></div></div></main>` + footer();
+      const el = root(); bindCommon(el); el.querySelector('#pyBack').addEventListener('click', () => PS.go('checkout')); el.querySelectorAll('input[name=method]').forEach(r => r.addEventListener('change', () => { PS.ls.set('payMethod', r.value); PS.render(); }));
+      el.querySelector('#pyS').addEventListener('click', async () => { try{ await PS.api.startTrial(planId, cyc, { method: 'shopify', country: pend.country ?? me.country }); PS.ls.del('pendingPlan'); PS.go('welcome'); }catch(x){ el.querySelector('#pyErr').textContent = errText(x.code); } });
+      return;
+    }
     const payee = pay.payee ? t('pay.payeeName', {n: esc(pay.payee)}) : t('pay.payee');
     if (method === 'transfer'){
       root().innerHTML = header() + `<main class="narrow" style="max-width:900px">${steps(2)}<h1 style="font-size:36px">${t('pay.h')}</h1>
