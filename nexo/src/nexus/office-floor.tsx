@@ -20,10 +20,10 @@ export function OfficeFloor({ base, readings, running, match }: { base: string; 
   const live = useRef({ readings, running, match, t }); live.current = { readings, running, match, t };
 
   useEffect(() => {
-    const c = canvas.current!, g = c.getContext("2d")!, still = matchMedia("(prefers-reduced-motion: reduce)").matches, C = dark ? DARK : LIGHT;
+    const c = canvas.current!, host = box.current!, g = c.getContext("2d")!, still = matchMedia("(prefers-reduced-motion: reduce)").matches, C = dark ? DARK : LIGHT;
     let tw = 0, ox = 0, oy = 0, z = 0, frame = 0, before = 0, shown = true, width = 0, height = 0;
     const size = () => {
-      width = Math.max(MIN, box.current!.clientWidth); tw = ((width - PAD * 2) * 2) / (W + H); z = tw * 0.5; ox = PAD + (H * tw) / 2; oy = PAD + WALL * z + 8; height = Math.ceil(oy + ((W + H) * tw) / 4 + PAD);
+      width = Math.max(MIN, host.clientWidth); tw = ((width - PAD * 2) * 2) / (W + H); z = tw * 0.5; ox = PAD + (H * tw) / 2; oy = PAD + WALL * z + 8; height = Math.ceil(oy + ((W + H) * tw) / 4 + PAD);
       const d = Math.min(devicePixelRatio || 1, 2); c.width = width * d; c.height = height * d; c.style.width = `${width}px`; c.style.height = `${height}px`; g.setTransform(d, 0, 0, d, 0, 0); draw(before);
     };
     const at = (x: number, y: number, h = 0): [number, number] => [ox + ((x - y) * tw) / 2, oy + ((x + y) * tw) / 4 - h * z];
@@ -107,7 +107,7 @@ export function OfficeFloor({ base, readings, running, match }: { base: string; 
       if (p) setOver((o) => (o && o.id === p.id && o.doing === p.doing ? o : { id: p.id, doing: p.doing }));
     };
     size(); void document.fonts?.ready.then(() => draw(before));
-    const sized = new ResizeObserver(size), visible = new IntersectionObserver(([e]) => { shown = e.isIntersecting; }); sized.observe(box.current!); visible.observe(c);
+    const sized = new ResizeObserver(size), visible = new IntersectionObserver(([e]) => { shown = e.isIntersecting; }); sized.observe(host); visible.observe(c);
     if (still) { const x = setInterval(() => draw(0), 1000); return () => { clearInterval(x); sized.disconnect(); visible.disconnect(); }; }
     frame = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(frame); sized.disconnect(); visible.disconnect(); };
