@@ -6,6 +6,7 @@ import { AppShell } from "@/components/shell";
 import { CommanderProvider } from "@/nexus/commander";
 import { clearActivity } from "@/nexus/activity";
 import { NexusShell } from "@/nexus/shell";
+import { LANGUAGES } from "@/i18n";
 import { useDark } from "@/lib/theme";
 import { FormPage, SiteLayout } from "@/components/site";
 import { Button, Empty, FeedbackProvider, Loading, Locked, Panel, Skeleton, useFeedback } from "@/components/ui";
@@ -34,7 +35,7 @@ export default function App() {
     <Crash><FeedbackProvider><SessionProvider><BrowserRouter basename={import.meta.env.BASE_URL}>
       <Suspense fallback={<Skeleton />}><Routes>
         {IS_APP && <Route index element={<Welcome />} />}
-        <Route element={<SiteLayout />}>{!IS_APP && <Route index element={<Landing />} />}<Route path="contact" element={<Contact />} /><Route path="privacy" element={<Privacy />} /><Route path="terms" element={<Terms />} /><Route path="*" element={<NotFound />} /></Route>
+        <Route element={<SiteLayout />}>{!IS_APP && <Route index element={<Landing />} />}{!IS_APP && Object.keys(LANGUAGES).map((l) => <Route key={l} path={l} element={<Landing />} />)}<Route path="contact" element={<Contact />} /><Route path="privacy" element={<Privacy />} /><Route path="terms" element={<Terms />} /><Route path="*" element={<NotFound />} /></Route>
         <Route path="signup" element={<Signup />} /><Route path="login" element={<Login />} /><Route path="forgot" element={<Forgot />} /><Route path="reset" element={<Reset />} /><Route path="verify" element={<Verify />} />
         <Route path="demo" element={<Demo />}>{pages()}</Route>
         <Route path="app" element={<Live />}>{pages()}</Route>

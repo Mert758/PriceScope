@@ -22,6 +22,12 @@ Open http://127.0.0.1:5173/demo. The demo is a fictional restaurant and needs no
 does this on every push to `main`. The database is the Supabase project `yyihqblbiipwvbvsowlg`.
 `tests/e2e/smoke.mjs` checks an installation by hand: it opens a throwaway account, uses it and deletes it (`BASE_URL=... node tests/e2e/smoke.mjs`).
 
+### Own domain and search engines
+
+`VITE_SITE_URL` in `.env.production` is the public address. Canonical links, language versions, the sitemap, invitation links and the
+installed apps follow it. On a host with its own domain (Vercel, Cloudflare Pages, Netlify) the build command is `npm run build:domain`
+and the folder is `dist`. Only the start page in five languages, the demo, contact and legal pages may appear in search results.
+
 ## Own AI accounts
 
 A business can connect its own Anthropic, OpenAI, Google or ElevenLabs account to a department, or one account to all of them.

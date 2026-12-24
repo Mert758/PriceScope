@@ -1,22 +1,65 @@
-// GitHub Pages serves files only. Every address of the app gets its own copy of index.html, so that
-// reloading or sharing any page works. The result goes into web/nexo, which is not committed.
+// Writes one HTML file per address, so that every page can be opened, reloaded and shared on a host that only serves files,
+// and gives search engines what they read: title, description, languages, sitemap.
+//   node scripts/pages.mjs         -> ../web/nexo, for GitHub Pages
+//   node scripts/pages.mjs --root  -> dist, for a host with its own domain
+// The public address comes from VITE_SITE_URL in .env.production. It is the only thing to change for another domain.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { createServer } from "vite";
 
-const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url)), out = at("../web/nexo/");
+const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url)), root = process.argv.includes("--root"), out = at(root ? "dist/" : "../web/nexo/");
+const SITE = (process.env.VITE_SITE_URL ?? /^VITE_SITE_URL=(\S+)/m.exec(readFileSync(at(".env.production"), "utf8"))[1]).replace(/\/?$/, "/");
+const LANGS = ["en", "tr", "de", "es", "ar"], text = {};
+const vite = await createServer({ configFile: false, root: at("."), appType: "custom", logLevel: "error", server: { middlewareMode: true, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
+for (const l of LANGS) text[l] = (await vite.ssrLoadModule(`/src/i18n/${l}.ts`)).default;
+await vite.close();
+
 const source = readFileSync(at("src/nexus/departments.ts"), "utf8");
 const departments = [...source.matchAll(/^ {2}\{ id: "(\w+)"/gm)].map((m) => `departments/${m[1]}`);
 if (departments.length !== 20) throw new Error(`expected 20 departments, found ${departments.length}`);
 const pages = ["", "overview", "analyst", "recommendations", "financials", "products", "customers", "cashflow", "reports", "sales", "expenses", "import", "projects", "departments", ...departments, "help", "settings", ...["profile", "business", "team", "billing", "ai", "data"].map((x) => `settings/${x}`)];
-const routes = ["contact", "privacy", "terms", "signup", "login", "forgot", "reset", "verify", "admin", ...["demo", "app"].flatMap((r) => pages.map((p) => `${r}/${p}`))];
 
-rmSync(out, { recursive: true, force: true });
-cpSync(at("dist"), out, { recursive: true });
-for (const f of ["_headers", "_redirects"]) rmSync(`${out}${f}`, { force: true });
-const html = readFileSync(`${out}index.html`);
-for (const r of routes) { mkdirSync(`${out}${r}`, { recursive: true }); writeFileSync(`${out}${r}/index.html`.replace("//", "/"), html); }
-// The app was briefly published under its first name. Old links lead to the new address.
-const old = at("../web/revenueos/");
-rmSync(old, { recursive: true, force: true }); mkdirSync(old, { recursive: true });
-writeFileSync(`${old}index.html`, `<!doctype html><meta charset="utf-8"><title>NEXO</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=../nexo/"><a href="../nexo/">NEXO</a>\n`);
-console.log(`${routes.length} pages written to web/nexo`);
+if (!root) {
+  rmSync(out, { recursive: true, force: true });
+  cpSync(at("dist"), out, { recursive: true });
+  for (const f of ["_headers", "_redirects"]) rmSync(`${out}${f}`, { force: true });
+}
+const html = readFileSync(at("dist/index.html"), "utf8").replace(/\s*<meta name="description"[^>]*>/, "").replace(/<!-- seo -->[\s\S]*?<!-- \/seo -->/, ""), esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+/** `listed`: may appear in search results. `body`: what is there before the app has started, also for readers without scripts. */
+function page(path, { title, description = "", lang = "en", listed = false, body = "", more = "", canonical = path }) {
+  const seo = listed ? `<meta name="description" content="${esc(description)}" /><link rel="canonical" href="${SITE}${canonical}" />
+    <meta property="og:type" content="website" /><meta property="og:site_name" content="NEXO" /><meta property="og:title" content="${esc(title)}" /><meta property="og:description" content="${esc(description)}" /><meta property="og:url" content="${SITE}${canonical}" /><meta property="og:image" content="${SITE}og.png" /><meta name="twitter:card" content="summary_large_image" />${more}` : `<meta name="robots" content="noindex" />`;
+  const file = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>\n    <!-- seo -->${seo}<!-- /seo -->`).replace(/<html lang="\w+"/, `<html lang="${lang}"${lang === "ar" ? ' dir="rtl"' : ""}`).replace('<div id="root"></div>', `<div id="root">${body}</div>`).replace("</head>", body ? "  <style>@media (scripting: enabled) { #root > main:only-child { visibility: hidden; } }</style>\n  </head>" : "</head>");
+  mkdirSync(`${out}${path}`, { recursive: true });
+  writeFileSync(`${out}${path}${path && !path.endsWith("/") ? "/" : ""}index.html`, file);
+}
+
+// English is the start page itself.
+const home = (l) => (l === "en" ? "" : `${l}/`);
+const alternates = [...LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${SITE}${home(l)}" />`), `<link rel="alternate" hreflang="x-default" href="${SITE}" />`].join("");
+const landing = (path, lang) => {
+  const { land: t } = text[lang], q = [1, 2, 3, 4, 5, 6].map((n) => [t[`q${n}`], t[`a${n}`]]);
+  const data = { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "NEXO", applicationCategory: "BusinessApplication", operatingSystem: "Web, Windows, macOS, Android", description: t.sub, url: `${SITE}${home(lang)}`, inLanguage: lang, image: `${SITE}og.png` };
+  page(path, { lang, listed: true, canonical: home(lang), title: `NEXO: ${t.headline}`, description: t.sub, more: `${alternates}<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`,
+    body: `<main style="max-width:60rem;margin:0 auto;padding:4rem 1.5rem"><h1>${esc(t.headline)}</h1><p>${esc(t.sub)}</p><h2>${esc(t.featTitle)}</h2>${[1, 2, 3, 4, 5, 6].map((n) => `<h3>${esc(t[`f${n}`])}</h3><p>${esc(t[`f${n}b`])}</p>`).join("")}<h2>${esc(t.faqTitle)}</h2>${q.map(([a, b]) => `<h3>${esc(a)}</h3><p>${esc(b)}</p>`).join("")}</main>` });
+};
+landing("", "en");
+for (const l of LANGS) landing(`${l}/`, l);
+const en = text.en;
+page("contact", { listed: true, title: `${en.contact.title} | NEXO`, description: en.contact.sub, canonical: "contact/" });
+page("privacy", { listed: true, title: `${en.foot.privacy} | NEXO`, description: "Which data NEXO processes and why.", canonical: "privacy/" });
+page("terms", { listed: true, title: `${en.foot.terms} | NEXO`, description: "The terms for using NEXO.", canonical: "terms/" });
+page("demo", { listed: true, title: `${en.land.demo} | NEXO`, description: en.demo.banner, canonical: "demo/" });
+const quiet = ["signup", "login", "forgot", "reset", "verify", "admin", ...["demo", "app"].flatMap((r) => pages.filter((p) => p || r === "app").map((p) => `${r}/${p}`.replace(/\/$/, "")))];
+for (const r of quiet) page(r, { title: "NEXO" });
+
+const listed = [...LANGS.map(home), "demo/", "contact/", "privacy/", "terms/"], day = new Date().toISOString().slice(0, 10);
+writeFileSync(`${out}sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${listed.map((p) => `  <url><loc>${SITE}${p}</loc><lastmod>${day}</lastmod></url>`).join("\n")}\n</urlset>\n`);
+writeFileSync(`${out}robots.txt`, `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);
+if (!root) {
+  // The app was briefly published under its first name. Old links lead to the new address.
+  const old = at("../web/revenueos/");
+  rmSync(old, { recursive: true, force: true }); mkdirSync(old, { recursive: true });
+  writeFileSync(`${old}index.html`, `<!doctype html><meta charset="utf-8"><title>NEXO</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=../nexo/"><a href="../nexo/">NEXO</a>\n`);
+}
+console.log(`${quiet.length + 10} pages for ${SITE}`);
