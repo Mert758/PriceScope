@@ -1,8 +1,0 @@
-{
-  "imports": {
-    "@anthropic-ai/sdk": "npm:@anthropic-ai/sdk@1.25.0",
-    "@anthropic-ai/sdk/": "npm:/@anthropic-ai/sdk@1.25.0/",
-    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.121.0",
-    "stripe": "npm:stripe@23.4.0"
-  }
-}
