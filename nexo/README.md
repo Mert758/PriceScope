@@ -35,6 +35,13 @@ The server function `connections` checks the key with the provider and stores it
 the last four characters. `ai-analyst` uses the department's account first, then the operator's key, then the built-in rules.
 Questions through an own account do not count against the plan. Everything is in `functions/_shared/providers.ts`.
 
+## Social media
+
+The department `social` connects networks with the business's own accounts: Buffer (one key for Instagram, Facebook, TikTok, LinkedIn,
+X, Threads, Bluesky and Mastodon) and Telegram (the business's own bot). The function `social` checks the key, keeps it in the vault and
+publishes only what a person has just confirmed. `social_posts` records every attempt. YouTube, Pinterest and Google Business need
+details that are entered in Buffer, so they are listed but not offered.
+
 ## Payment through Shopify
 
 The administrator pastes one product link per plan and the webhook signing secret under Administration, Payment method.
@@ -44,10 +51,10 @@ order number. Stripe remains as an alternative and is only used when no store is
 
 ## Dark mode: NEXUS
 
-Dark mode replaces the interface with a command centre: an AI core, 20 departments, a decision centre, tasks and one command
+Dark mode replaces the interface with a command centre: an AI core, 21 departments, a decision centre, tasks and one command
 line. It lives in `src/nexus/` and `src/pages/nexus/`. Light mode stays as it is. Rules it follows:
 
-- A department is a lens on the business's own records (`src/nexus/departments.ts`). Four have no data source and say so.
+- A department is a lens on the business's own records (`src/nexus/departments.ts`). Five have no figures of their own and say so.
 - Stages and times of a command are measured, the activity stream contains only things that happened.
 - Approving a decision creates a task. Nothing is paid, ordered or sent.
 

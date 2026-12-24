@@ -9,7 +9,7 @@ import type { Task } from "@/data/store";
  * the engine each time it is asked. Departments without a data source return nothing and say what is missing.
  */
 export type DeptId = "ceo" | "finance" | "marketing" | "sales" | "hr" | "legal" | "research" | "operations" | "support" | "product"
-  | "it" | "security" | "data" | "strategy" | "procurement" | "logistics" | "quality" | "pr" | "bi" | "pm";
+  | "it" | "security" | "data" | "strategy" | "procurement" | "logistics" | "quality" | "pr" | "bi" | "pm" | "social";
 
 export interface Fact { /** Translation key. */ label: string; value: Value; change?: number | null; /** Up is bad. */ inverse?: boolean }
 export interface Context { ledger: Ledger; today: ISODate; tasks: Task[]; recs: Recommendation[] }
@@ -50,6 +50,8 @@ export const DEPARTMENTS: Department[] = [
   { id: "logistics", recs: [], intents: ["expenses"], page: "expenses", links: ["operations"], read: cost("delivery") },
   { id: "quality", recs: [], intents: ["weak_products"], page: "sales", links: ["support", "product"], read: (c) => { const { now, before } = spans(c), all = c.ledger.ds.sales.filter((s) => s.sold_on >= now.from && s.sold_on <= now.to), back = all.filter((s) => s.status === "refunded").length; return [{ label: "nx.fact.refunds", value: int(back) }, ...(all.length ? [{ label: "nx.fact.refundRate", value: pct(back / all.length) }] : []), { label: "prod.flag.loss_making", value: int(productStats(c.ledger, now, before).filter((p) => p.flags.includes("loss_making")).length) }]; } },
   { id: "pr", recs: [], intents: [], page: null, links: ["marketing"], read: null },
+  // Its page holds the connected networks, the composer and the history.
+  { id: "social", recs: [], intents: [], page: null, links: ["marketing", "pr", "support"], read: null },
   { id: "bi", recs: ["cash_risk"], intents: ["forecast", "cash"], page: "cashflow", links: ["finance", "data", "strategy"], read: (c) => { const f = forecast(c.ledger, c.today, 30); return [{ label: "cash.balance", value: money(c.ledger.cashBalance(c.today)) }, ...(f.ok ? [{ label: "nx.fact.forecast30", value: money(f.end.expected) }, { label: "ev.lowest_expected", value: money(f.lowest.expected) }, ...(f.backtestError === null ? [] : [{ label: "nx.fact.miss", value: pct(f.backtestError) }])] : [])]; } },
   { id: "pm", recs: [], intents: [], page: "projects", links: ["ceo", "operations"], read: (c) => [{ label: "nx.fact.open", value: int(c.tasks.filter((t) => t.status !== "done").length) }, { label: "nx.fact.late", value: int(c.tasks.filter((t) => t.status !== "done" && t.due_on && t.due_on < c.today).length) }, { label: "nx.fact.done", value: int(c.tasks.filter((t) => t.status === "done").length) }] },
 ];

@@ -23,6 +23,7 @@ const fake = http.createServer(async (q, a) => {
   if (u === "/v2/voices") return send({ voices: [{ voice_id: "v1", name: "Aylin" }, { voice_id: "v2", name: "Deniz" }], has_more: false });
   if (u.startsWith("/v1/text-to-speech/")) { a.writeHead(200, { "content-type": "audio/mpeg" }); return a.end(SOUND); }
   if (u === "/v1/responses") return send({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: "Fresh coffee, every morning." }] }] });
+  if (u === "/graphql") { const v = JSON.parse(b); return send({ data: v.query.includes("organizations") ? { account: { organizations: [{ id: "o", name: "Bean" }] } } : v.query.includes("GetChannels") ? { channels: [["i", "instagram"], ["x", "twitter"]].map(([id, service]) => ({ id, name: `bean-${service}`, service, type: "business", isLocked: false, isDisconnected: false })) } : { createPost: { post: { id: "1", status: "sending" } } } }); }
   if (u === "/cart.js") return send({ currency: "USD" });
   const g = { starter: [1, 1900], growth: [2, 5900], professional: [3, 9900] }[/^\/products\/(\w+)\.js$/.exec(u)?.[1]];
   g ? send({ title: "NEXO plan", variants: [{ id: g[0], price: g[1] }], selling_plan_groups: [{ selling_plans: [{ id: g[0] * 10, name: "Monthly" }] }] }) : send({}, 404);
@@ -33,7 +34,7 @@ await service.from("users").update({ platform_role: "admin" }).eq("id", boss.id)
 await service.from("site_settings").delete().neq("key", "");
 
 await suite("accounts", async ({ page, step, ok }) => {
-  await serveFunctions(page, root, s, { connections: { AI_MOCK_URL: mock }, "ai-analyst": { ANTHROPIC_API_KEY: "", AI_MOCK_URL: mock }, admin: { SHOPIFY_MOCK_URL: mock }, billing: { STRIPE_SECRET_KEY: "" }, "shopify-webhook": {} });
+  await serveFunctions(page, root, s, { connections: { AI_MOCK_URL: mock }, "ai-analyst": { ANTHROPIC_API_KEY: "", AI_MOCK_URL: mock }, admin: { SHOPIFY_MOCK_URL: mock }, social: { SOCIAL_MOCK_URL: mock }, billing: { STRIPE_SECRET_KEY: "" }, "shopify-webhook": {} });
   await page.route("https://shop.example.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<h1>Shop</h1>" }));
   const d = page.getByRole("dialog"), login = async (p, path) => { await page.goto(`${URL_}/${path}`); await page.getByLabel("E-mail").fill(p.email); await page.getByLabel("Password", { exact: true }).fill(password); await page.getByRole("button", { name: "Log in", exact: true }).click(); };
   const shot = async (n) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${n}.png`, fullPage: true }); };
@@ -89,6 +90,19 @@ await suite("accounts", async ({ page, step, ok }) => {
     await page.goto(`${URL_}/app/settings/ai`); await page.getByText("OpenAI (GPT), gpt-test").waitFor(); ok("no key in the page", !(await page.content()).includes("openai-key"));
     await page.getByRole("button", { name: "Disconnect" }).last().click(); await d.getByRole("button", { name: "Disconnect" }).click(); await page.getByText("OpenAI (GPT), gpt-test").or(page.getByText("ElevenLabs, Deniz")).first().waitFor(); await page.waitForTimeout(500);
     ok("one is left", (await page.getByRole("button", { name: "Disconnect" }).count()) === 1);
+  });
+  await step("social media is connected and a post goes out after a confirmation", async () => {
+    await page.goto(`${URL_}/app/departments/social`); await page.getByRole("button", { name: "Connect social media" }).click();
+    await d.getByLabel("API key").fill("buffer-key-12345"); await d.getByRole("button", { name: "Connect", exact: true }).click(); await d.waitFor({ state: "detached" });
+    await page.getByText("bean-instagram").first().waitFor(); await page.getByLabel("Text", { exact: true }).fill("Fresh coffee today");
+    const send = page.getByRole("button", { name: "Publish", exact: true });
+    await page.getByRole("checkbox", { name: /Instagram/ }).check(); await page.getByText("This network needs a picture").waitFor(); ok("blocked without a picture", await send.isDisabled());
+    await page.locator('input[type="file"]').setInputFiles({ name: "cup.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
+    await page.getByRole("checkbox", { name: /^X / }).check(); await send.click(); await d.getByText("Instagram (bean-instagram), X (bean-twitter)").waitFor();
+    await d.getByRole("button", { name: "Cancel" }).click(); ok("nothing leaves without a yes", !(await service.from("social_posts").select("id")).data.length);
+    await send.click(); await d.getByRole("button", { name: "Publish" }).click(); await page.getByText("Handed to Buffer").nth(3).waitFor(); await shot("social");
+    ok("the composer is empty again", (await page.getByLabel("Text", { exact: true }).inputValue()) === "");
+    await page.goto(`${URL_}/app/settings/social`); await page.getByText("Published posts").waitFor(); await page.goto(`${URL_}/demo/departments/social`); await page.getByText("Accounts can be connected once you have your own NEXO account").last().waitFor();
   });
   await step("the plan is bought in the store and opens with the payment", async () => {
     await page.getByRole("button", { name: "Light", exact: true }).click(); await page.goto(`${URL_}/app/settings/billing`);

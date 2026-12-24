@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { ConnectionSettings } from "@/components/connections";
+import { SocialAccounts, SocialComposer, SocialPosts, SocialProvider } from "@/components/social";
 import { PlanTable } from "@/components/plans";
 import { Badge, Button, ButtonLink, Empty, Field, Loading, Modal, Notice, PageHead, Panel, cx, useFeedback } from "@/components/ui";
 import { LiveStore, explain } from "@/data/live-store";
@@ -19,14 +20,16 @@ import { useWorkspace } from "@/lib/workspace";
 
 export const INDUSTRIES: Industry[] = ["restaurant", "retail", "services", "ecommerce", "manufacturing", "other"];
 export const CURRENCIES = ["USD", "EUR", "GBP", "TRY", "CHF", "AED", "SAR", "EGP", "MAD", "MXN", "ARS", "COP", "CLP", "CAD", "AUD", "SEK", "NOK", "DKK", "PLN", "CZK"];
-const TABS = ["profile", "business", "team", "billing", "ai", "data"] as const;
+const TABS = ["profile", "business", "team", "billing", "ai", "social", "data"] as const;
 
 export default function Settings() {
   const { t } = useTranslation(), { tab } = useParams(), { base } = useWorkspace();
   if (!TABS.includes(tab as never)) return <Navigate to={`${base}/settings/business`} replace />;
-  const Page = { profile: Profile, business: Business, team: Team, billing: Billing, ai: ConnectionSettings, data: Data }[tab as (typeof TABS)[number]];
-  return <><PageHead title={t("set.title")} /><nav className="mb-5 flex gap-1 overflow-x-auto border-b border-line" aria-label={t("set.title")}>{TABS.map((x) => <NavLink key={x} to={`${base}/settings/${x}`} className={({ isActive }) => cx("-mb-px border-b-2 px-3 py-2 whitespace-nowrap", isActive ? "border-accent font-medium" : "border-transparent text-soft hover:text-ink")}>{t(x === "ai" ? "own.tab" : `set.${x}`)}</NavLink>)}</nav><Page /></>;
+  const Page = { profile: Profile, business: Business, team: Team, billing: Billing, ai: ConnectionSettings, social: SocialSettings, data: Data }[tab as (typeof TABS)[number]];
+  return <><PageHead title={t("set.title")} /><nav className="mb-5 flex gap-1 overflow-x-auto border-b border-line" aria-label={t("set.title")}>{TABS.map((x) => <NavLink key={x} to={`${base}/settings/${x}`} className={({ isActive }) => cx("-mb-px border-b-2 px-3 py-2 whitespace-nowrap", isActive ? "border-accent font-medium" : "border-transparent text-soft hover:text-ink")}>{t(x === "ai" ? "own.tab" : x === "social" ? "nx.dept.social" : `set.${x}`)}</NavLink>)}</nav><Page /></>;
 }
+/** The same as in the department, for light mode, which has no departments. */
+const SocialSettings = () => <SocialProvider><div className="space-y-5"><SocialAccounts /><SocialComposer /><SocialPosts /></div></SocialProvider>;
 const DemoOnly = () => { const { t } = useTranslation(); return <div className="panel"><Empty title={t("set.demoSetting")} action={<ButtonLink to="/signup">{t("demo.start")}</ButtonLink>} /></div>; };
 
 function Profile() {

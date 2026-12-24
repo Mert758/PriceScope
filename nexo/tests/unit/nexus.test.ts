@@ -8,8 +8,8 @@ const T = "2026-12-24", ledger = new Ledger(buildDemo(T)), recs = recommend(ledg
 const has = (k: string) => k.split(".").reduce<unknown>((o, p) => (o as Record<string, unknown> | undefined)?.[p], en);
 
 describe("departments", () => {
-  it("are twenty, with name, description and valid links", () => {
-    expect(new Set(DEPT_IDS).size).toBe(20);
+  it("are twenty-one, with name, description and valid links", () => {
+    expect(new Set(DEPT_IDS).size).toBe(21);
     for (const d of DEPARTMENTS) { expect(has(`nx.dept.${d.id}`)).toBeTruthy(); expect(has(`nx.about.${d.id}`)).toBeTruthy(); d.links.forEach((l) => expect(DEPT_IDS).toContain(l)); expect(d.links).not.toContain(d.id); }
   });
   it("show the engine's own figures", () => {

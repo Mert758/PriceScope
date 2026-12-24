@@ -95,11 +95,11 @@ export class LiveStore implements Store {
   async removeReceipt(path: string) { await db().storage.from("receipts").remove([path]); }
   /** Files are not covered by the database's cascade, so they go first. */
   async removeAllReceipts() {
-    for (;;) {
-      const { data, error } = await db().storage.from("receipts").list(this.business, { limit: 100 });
+    for (const bucket of ["receipts", "social"]) for (;;) {
+      const { data, error } = await db().storage.from(bucket).list(this.business, { limit: 100 });
       if (error) throw new StoreError("err.save");
-      if (!data.length) return;
-      const r = await db().storage.from("receipts").remove(data.map((f) => `${this.business}/${f.name}`));
+      if (!data.length) break;
+      const r = await db().storage.from(bucket).remove(data.map((f) => `${this.business}/${f.name}`));
       if (r.error || !r.data.length) throw new StoreError("err.save");
     }
   }

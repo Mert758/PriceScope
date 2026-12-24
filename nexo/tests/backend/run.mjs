@@ -216,6 +216,23 @@ const store = await listen((q, a) => {
   const g = goods[/^\/products\/(\w+)\.js$/.exec(q.url)?.[1]];
   g ? send(a, { title: `Plan ${g[0]}`, variants: [{ id: g[0], price: g[1] }], selling_plan_groups: g[2] ? [{ selling_plans: [{ id: g[0] * 10, name: "Monthly" }] }] : [] }) : send(a, {}, 404);
 });
+const socialCalls = [];
+const social = await listen((q, a, b) => {
+  const body = b ? JSON.parse(b) : {}; socialCalls.push({ u: q.url, auth: q.headers.authorization, body });
+  if (q.url === "/graphql") {
+    if (q.headers.authorization !== "Bearer buffer-key-12345") return send(a, { errors: [{ message: "Unauthorized", extensions: { code: "UNAUTHORIZED" } }] });
+    if (body.query.includes("organizations")) return send(a, { data: { account: { organizations: [{ id: "o1", name: "Cafe" }] } } });
+    if (body.query.includes("GetChannels")) return send(a, { data: { channels: [["c1", "instagram", "business"], ["c2", "twitter", "profile"], ["c3", "youtube", "channel"], ["c4", "facebook", "group"]].map(([id, service, type]) => ({ id, name: `cafe-${service}`, service, type, isLocked: false, isDisconnected: false })) } });
+    if (body.variables.input.text.includes("forbidden")) return send(a, { data: { createPost: { message: "Duplicate post" } } });
+    return send(a, { data: { createPost: { post: { id: "p1", status: "sending", externalLink: null } } } });
+  }
+  const [, token, method] = /^\/bot([^/]+)\/(\w+)$/.exec(q.url) ?? [], ok = (result) => send(a, { ok: true, result });
+  if (!token?.startsWith("12345:")) return send(a, { ok: false, description: "Unauthorized" }, 401);
+  if (method === "getMe") return ok({ id: 9 });
+  if (method === "getChat") return body.chat_id === "@cafe_news" ? ok({ id: -1001, title: "Cafe news", username: "cafe_news", type: "channel" }) : send(a, { ok: false, description: "Bad Request: chat not found" }, 400);
+  if (method === "getChatMember") return ok({ status: "administrator", can_post_messages: true });
+  ok({ message_id: 77 });
+});
 const local = (s) => `http://127.0.0.1:${s.address().port}`;
 const SECRET = "whsec_test", procs = [];
 const serve = (fn, port, extra = {}) => new Promise((ok, no) => {
@@ -234,7 +251,7 @@ try {
   await Promise.all([
     serve("ai-analyst", 9101, { ANTHROPIC_API_KEY: "" }), serve("ai-analyst", 9102, { ANTHROPIC_API_KEY: "test", ANTHROPIC_BASE_URL: `http://127.0.0.1:${anthropic.address().port}` }),
     serve("billing", 9103, { STRIPE_SECRET_KEY: "" }), serve("billing", 9104, stripeEnv), serve("stripe-webhook", 9105, stripeEnv), serve("signup", 9106), serve("signup", 9107, { EMAIL_CONFIRMATION: "on" }),
-    serve("connections", 9108, { AI_MOCK_URL: local(ai) }), serve("ai-analyst", 9109, { ANTHROPIC_API_KEY: "", AI_MOCK_URL: local(ai) }), serve("admin", 9110, { SHOPIFY_MOCK_URL: local(store) }), serve("shopify-webhook", 9111), serve("billing", 9112, { STRIPE_SECRET_KEY: "", SITE_URL: "https://app.example.com" }),
+    serve("connections", 9108, { AI_MOCK_URL: local(ai) }), serve("ai-analyst", 9109, { ANTHROPIC_API_KEY: "", AI_MOCK_URL: local(ai) }), serve("admin", 9110, { SHOPIFY_MOCK_URL: local(store) }), serve("shopify-webhook", 9111), serve("social", 9113, { SOCIAL_MOCK_URL: local(social) }), serve("billing", 9112, { STRIPE_SECRET_KEY: "", SITE_URL: "https://app.example.com" }),
   ]);
   const join = async (port, b, ip) => { const r = await fetch(`http://127.0.0.1:${port}`, { method: "POST", headers: { "x-forwarded-for": ip }, body: JSON.stringify(b) }); return [r.status, await r.json()]; };
   const fresh = { email: `new-${run}@example.com`, password: "a decent password", name: "New", locale: "de" }, ip = `t-${run}`;
@@ -324,6 +341,38 @@ try {
   must(await ann.db.rpc("connection_remove", { p_id: rows[0].id }));
   same("removing an account removes its key", vault(), before - 1);
 
+  // Social media
+  const soc = (p, o) => call(9113, p.token, { business_id: A, ...o }), bot = `12345:${"x".repeat(30)}`;
+  same("a wrong Buffer key is refused", await soc(ann, { action: "connect", provider: "buffer", key: "buffer-key-wrong" }), [422, { error: "social_key" }]);
+  same("strangers cannot connect networks", (await soc(eve, { action: "connect", provider: "buffer", key: "buffer-key-12345" }))[0], 403);
+  same("Buffer brings all its accounts", await soc(ann, { action: "connect", provider: "buffer", key: "buffer-key-12345" }), [200, { channels: 4 }]);
+  same("a token that is no token never becomes part of an address", await soc(ann, { action: "connect", provider: "telegram", key: "12345:../../getUpdates?x=1", channel: "@cafe_news" }), [422, { error: "social_key" }]);
+  same("an unknown Telegram channel is named", await soc(ann, { action: "connect", provider: "telegram", key: bot, channel: "@nobody_here" }), [422, { error: "social_channel" }]);
+  same("a Telegram channel connects, also by its link", await soc(ann, { action: "connect", provider: "telegram", key: bot, channel: "https://t.me/cafe_news" }), [200, { channels: 1 }]);
+  const nets = must(await ann.db.from("social_connections").select("id, provider, channels").order("provider")), [bf, tg] = nets;
+  same("video networks are shown, but not offered", bf.channels.map((c) => [c.network, c.ready]), [["instagram", true], ["twitter", true], ["youtube", false], ["facebook", true]]);
+  refused("nobody reads where the key is", await ann.db.from("social_connections").select("secret_id"));
+  same("other businesses see no networks", must(await eve.db.from("social_connections").select("id")).length, 0);
+  const shout = (channel, o = {}) => soc(ann, { action: "publish", text: "Fresh bread today", targets: [{ connection: bf.id, channel }], ...o });
+  const [pc, pr] = await soc(ann, { action: "publish", text: "Fresh bread today", targets: [{ connection: bf.id, channel: "c1" }, { connection: bf.id, channel: "c2" }, { connection: tg.id, channel: "-1001" }] });
+  same("each network reports for itself", [pc, pr.results.map((r) => [r.network, r.status])], [200, [["instagram", "failed"], ["twitter", "accepted"], ["telegram", "sent"]]]);
+  same("Instagram asks for a picture before anything is sent", pr.results[0].error, "social_image");
+  same("Telegram gives the address of the post", pr.results[2].link, "https://t.me/cafe_news/77");
+  const picture = `${A}/bread.png`; must(await ann.db.storage.from("social").upload(picture, new Blob([new Uint8Array(20)], { type: "image/png" })));
+  same("with a picture Instagram accepts", (await shout("c1", { image: picture }))[1].results[0].status, "accepted");
+  const sentTo = socialCalls.filter((c) => c.body.variables?.input?.channelId === "c1").at(-1).body.variables.input;
+  same("Buffer gets a link that expires and Instagram's settings", [/token=/.test(sentTo.assets[0].image.url), sentTo.mode, sentTo.schedulingType, sentTo.metadata.instagram.type], [true, "shareNow", "automatic", "post"]);
+  same("a scheduled post carries its time", (await shout("c2", { due_at: new Date(Date.now() + 864e5).toISOString() }))[1].results[0].status, "scheduled");
+  same("the past is refused", await shout("c2", { due_at: "2020-01-01T10:00:00Z" }), [422, { error: "social_when" }]);
+  same("Facebook groups are left to a reminder", [(await shout("c4"))[1].results[0].status, socialCalls.at(-1).body.variables.input.schedulingType], ["accepted", "notification"]);
+  same("the network's own reason is passed on", (await shout("c2", { text: "forbidden words" }))[1].results[0].error, "social_refused: Duplicate post");
+  same("no pictures of another business", (await shout("c2", { image: `${B}/x.png` }))[0], 400);
+  same("no publishing for another business", (await soc(eve, { action: "publish", text: "x", targets: [{ connection: bf.id, channel: "c2" }] }))[0], 403);
+  same("the history keeps every attempt", must(await ann.db.from("social_posts").select("status")).length, 7);
+  refused("the history cannot be written from the browser", await ann.db.from("social_posts").insert({ business_id: A, network: "x", channel: "x", body: "x", status: "sent" }));
+  const beforeSocial = vault(); must(await ann.db.rpc("social_remove", { p_id: tg.id })); same("disconnecting deletes the key", vault(), beforeSocial - 1);
+  must(await ann.db.storage.from("social").remove([picture]));
+
   // Shopify, set up by the administrator
   const boss = await person("boss"), shopLinks = Object.fromEntries(Object.keys(goods).map((k) => [k, `https://shop.example.com/products/${k}`])), hookKey = "shopify-signing-secret";
   same("only administrators set up payment", await call(9110, boss.token, { action: "shopify_save", products: shopLinks, secret: hookKey }), [403, { error: "not_allowed" }]);
@@ -394,7 +443,7 @@ try {
   must(await service.from("shopify_orders").delete().gte("created_at", "2000-01-01").select()); must(await service.from("site_settings").delete().in("key", ["contact", "payment"]).select());
   await service.auth.admin.deleteUser(boss.id); await service.from("contact_requests").delete().eq("name", "Shopify");
   execFileSync("docker", ["exec", "supabase_db_nexo", "psql", "-U", "postgres", "-qc", "delete from private.settings"]);
-} finally { procs.forEach((p) => p.kill()); for (const x of [anthropic, stripe, ai, store]) x.close(); }
+} finally { procs.forEach((p) => p.kill()); for (const x of [anthropic, stripe, ai, store, social]) x.close(); }
 
 // Leaving
 refused("deleting needs the exact name", await ann.db.rpc("delete_business", { p_business: A2, p_name: "second shop" }), "name_mismatch");

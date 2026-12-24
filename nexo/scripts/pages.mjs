@@ -18,8 +18,8 @@ await vite.close();
 
 const source = readFileSync(at("src/nexus/departments.ts"), "utf8");
 const departments = [...source.matchAll(/^ {2}\{ id: "(\w+)"/gm)].map((m) => `departments/${m[1]}`);
-if (departments.length !== 20) throw new Error(`expected 20 departments, found ${departments.length}`);
-const pages = ["", "overview", "analyst", "recommendations", "financials", "products", "customers", "cashflow", "reports", "sales", "expenses", "import", "projects", "departments", ...departments, "help", "settings", ...["profile", "business", "team", "billing", "ai", "data"].map((x) => `settings/${x}`)];
+if (departments.length !== 21) throw new Error(`expected 21 departments, found ${departments.length}`);
+const pages = ["", "overview", "analyst", "recommendations", "financials", "products", "customers", "cashflow", "reports", "sales", "expenses", "import", "projects", "departments", ...departments, "help", "settings", ...["profile", "business", "team", "billing", "ai", "social", "data"].map((x) => `settings/${x}`)];
 
 if (!root) {
   rmSync(out, { recursive: true, force: true });

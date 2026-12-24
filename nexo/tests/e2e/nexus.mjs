@@ -8,7 +8,7 @@ await suite("nexus", async ({ page, step, ok }) => {
 
   await step("dark mode opens the command centre, light mode the classic dashboard", async () => {
     await page.goto(`${URL_}/demo`);
-    await page.getByRole("img", { name: /AI core\. Departments active: \d+, needing attention: \d+, on standby: 4/ }).waitFor();
+    await page.getByRole("img", { name: /AI core\. Departments active: \d+, needing attention: \d+, on standby: 5/ }).waitFor();
     await page.getByPlaceholder(/What would you like me to do\?/).waitFor();
     await page.getByRole("button", { name: "Light", exact: true }).click();
     await page.getByRole("heading", { level: 1, name: "Dashboard" }).waitFor();
@@ -36,10 +36,10 @@ await suite("nexus", async ({ page, step, ok }) => {
     await nav("Command Center"); await command("open procurement"); await page.getByRole("heading", { level: 1, name: "Procurement" }).waitFor();
     await command("show cash flow"); await page.getByRole("heading", { level: 1, name: "Cash flow" }).waitFor();
   });
-  await step("all 20 departments open, search finds them", async () => {
+  await step("all 21 departments open, search finds them", async () => {
     await nav("Departments");
     const map = page.locator("ul a.nx-node"); await map.first().waitFor();
-    ok("20 nodes", (await map.count()) === 20);
+    ok("21 nodes", (await map.count()) === 21);
     const hrefs = await map.evaluateAll((a) => a.map((x) => x.href));
     await page.getByLabel("Search departments").fill("payroll");
     ok("search dims the others", (await page.locator("a.nx-node:not(.opacity-35)").count()) === 1);
