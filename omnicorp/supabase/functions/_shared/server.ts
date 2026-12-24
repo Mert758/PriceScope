@@ -54,9 +54,12 @@ export async function member(caller: Caller, company: string, need: "read" | "wr
   if (!data) throw new UserError("Not found.", 404);
   const allowed = { read: ["owner", "admin", "manager", "member", "viewer"], write: ["owner", "admin", "manager", "member"], manage: ["owner", "admin", "manager"], admin: ["owner", "admin"] }[need];
   if (!allowed.includes(data.role)) throw new UserError(`Your role (${data.role}) does not allow this.`, 403);
+  // Reading stays possible after the subscription ends; work does not.
+  if (need !== "read" && await blocked(company, false)) throw new UserError("Access has ended. The owner can choose a plan under Plan and payment.", 402);
   if (["owner", "admin"].includes(data.role)) data.department_ids = null;
   return data;
 }
+export async function blocked(company: string, newCommand: boolean): Promise<string | null> { const { data, error } = await db.rpc("work_allowed", { p_company: company, p_new_command: newCommand }); if (error) throw new Error(error.message); return data; }
 export const seesDepartment = (m: Member, d: number | null) => d === null || !m.department_ids || m.department_ids.includes(d);
 
 export async function log(company_id: string, actor: string | null, action: string, entity: string, entity_id: string | null, message: string, department_id: number | null = null) {

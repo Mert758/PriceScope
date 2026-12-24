@@ -1,4 +1,5 @@
 import type { DepartmentOutput } from "@engine/types.ts";
+import { Voice } from "./Voice.tsx";
 import { DocView } from "./DocView.tsx";
 import { ChartGrid, Stats } from "./Charts.tsx";
 
@@ -15,7 +16,7 @@ export function Output({ o, engine }: { o: DepartmentOutput; engine: string }) {
   const H = ({ children }: { children: string }) => <h4 className="mb-2 mt-6 font-semibold">{children}</h4>;
   return <div>
     <p className="text-sm text-soft">{engine === "rules" ? "Rule-based report" : "Rule-based report with AI analysis"}. Confidence {o.confidence}%, {o.completion_status === "complete" ? "complete" : "partial because information is missing"}.</p>
-    {o.document && <div className="mt-4"><DocView doc={o.document} /></div>}
+    {o.document && <div className="mt-4"><DocView doc={o.document}><Voice doc={o.document} department={o.department_id} /></DocView></div>}
     <H>Findings</H><Findings items={o.findings} />
     {!!o.supporting_data.length && <><H>Supporting data</H><Stats points={o.supporting_data} /><div className="mt-5"><ChartGrid series={o.series} /></div></>}
     {!!o.recommendations.length && <><H>Recommendations</H><ul className="space-y-2">{o.recommendations.map((r, i) => <li key={i} className="max-w-prose"><span className="mr-2">{r.text}</span><Severity level={r.priority} />{r.basis === "ai" && <> <BasisTag basis="ai" /></>}</li>)}</ul></>}

@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { DEPARTMENTS } from "@engine/departments/index.ts";
 import type { ReportContent } from "@engine/report.ts";
 import { configured } from "../lib/configured.ts";
@@ -6,13 +6,15 @@ import { SHIRT } from "./draw.ts";
 import { BrowserData, useBrowserOffice } from "./browser.tsx";
 import { Desk } from "./Desk.tsx";
 import { Floor } from "./Floor.tsx";
+import { Tour } from "../components/Tour.tsx";
 import { planLocal, runLocal } from "./local.ts";
 import { type Lang, NAMES, startLang, T } from "./text.ts";
 
+const PublicInfo = lazy(() => import("./PublicInfo.tsx"));
 /** The public website. Works without any server: the office lives, and commands run in the visitor's browser. */
 export default function Site() {
   const [lang, setLang] = useState<Lang>(startLang), t = T[lang], n = NAMES[lang], [text, setText] = useState(""), [run, setRun] = useState<{ stages: string[][]; report: ReportContent; at: number } | null>(null), out = useRef<HTMLDivElement>(null), box = useRef<HTMLInputElement>(null);
-  const o = useBrowserOffice(lang), [slug, pick] = useState<string | null>(null), close = useCallback(() => pick(null), []);
+  const o = useBrowserOffice(lang), [slug, pick] = useState<string | null>(null), close = useCallback(() => pick(null), []), [tour, setTour] = useState(() => !localStorage.getItem("omnicorp.site.tour"));
   useEffect(() => { document.documentElement.lang = lang; localStorage.setItem("omnicorp.lang", lang); document.title = `NEXUS: ${t.title}`; }, [lang, t]);
   const later = useDeferredValue(text), p = useMemo(() => (later.trim().length > 3 ? planLocal(later) : null), [later]), live = !!run && run.at < run.stages.length, now = live ? run!.stages[run!.at] : [];
   useEffect(() => { if (!live) return; const id = setTimeout(() => setRun((r) => r && { ...r, at: r.at + 1 }), 4200); return () => clearTimeout(id); }, [live, run?.at]);
@@ -31,8 +33,9 @@ export default function Site() {
         <div className="mt-7 grid gap-8 md:grid-cols-2">{([[t.recs, r.recommendations.slice(0, 5).map((x) => [x.text, x.departments])], [t.risks, r.risks.slice(0, 5).map((x) => [x.text, [x.department]])]] as [string, [string, string[]][]][]).map(([h, l]) => <div key={h}><h3 className="mb-2 font-semibold text-blue">{h}</h3><ul lang="en" className="space-y-2.5">{l.map(([x, d], i) => <li key={i}>{x} <span className="text-sm text-soft">{d.join(", ")}</span></li>)}</ul></div>)}</div>
         <button type="button" className="link mt-7" onClick={() => { setRun(null); setText(""); box.current?.focus(); }}>{t.again}</button></section>}</div>
       <section className="mx-auto mt-24 max-w-6xl px-4 sm:px-8"><h2 className="text-3xl font-semibold">{t.how}</h2><ol className="mt-7 grid gap-9 md:grid-cols-3">{t.steps.map(([h, b], i) => <li key={h} className="border-t border-blue/50 pt-4"><h3 className="text-lg font-semibold">{i + 1}. {h}</h3><p className="mt-2 leading-relaxed text-mist">{b}</p></li>)}</ol></section>
-      <section className="mx-auto mt-24 max-w-6xl px-4 sm:px-8"><h2 className="text-3xl font-semibold">{t.who}</h2><p className="mt-1 text-mist">{t.whoLead}</p><ul className="mt-7 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">{DEPARTMENTS.map((d) => <li key={d.slug} className="border-b border-line"><button type="button" onClick={() => pick(d.slug)} className="flex w-full gap-3 py-3 text-left hover:text-blue"><span className="mt-1.5 size-3 shrink-0 rounded-full" style={{ background: SHIRT[d.slug] }} /><span><span className="font-semibold">{lang === "en" ? d.name : n[d.slug]}</span><span className="block text-mist">{t.jobs[d.slug]}</span></span></button></li>)}</ul></section>
+      <section className="mx-auto mt-24 max-w-6xl px-4 sm:px-8"><h2 id="people" className="text-3xl font-semibold">{t.who}</h2><p className="mt-1 text-mist">{t.whoLead}</p><ul className="mt-7 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">{DEPARTMENTS.map((d) => <li key={d.slug} className="border-b border-line"><button type="button" onClick={() => pick(d.slug)} className="flex w-full gap-3 py-3 text-left hover:text-blue"><span className="mt-1.5 size-3 shrink-0 rounded-full" style={{ background: SHIRT[d.slug] }} /><span><span className="font-semibold">{lang === "en" ? d.name : n[d.slug]}</span><span className="block text-mist">{t.jobs[d.slug]}</span></span></button></li>)}</ul></section>
       <section className="mx-auto my-24 max-w-6xl px-4 sm:px-8"><h2 className="text-3xl font-semibold">{t.limits}</h2><ul className="mt-5 max-w-prose space-y-2.5 text-lg text-mist">{t.limit.map((l) => <li key={l}>{l}</li>)}</ul>{configured && <a href="#/login" className="mt-8 inline-block bg-blue px-5 py-2.5 font-medium text-on-blue hover:bg-blue-2">{t.signUp}</a>}</section></main>
-    <footer className="border-t border-line px-4 py-7 text-center text-sm text-soft">{t.foot}</footer>
+    {configured && <Suspense fallback={null}><PublicInfo tr={lang === "tr"} /></Suspense>}{tour && <Tour tr={lang === "tr"} steps={t.tour} onEnd={() => { localStorage.setItem("omnicorp.site.tour", "1"); setTour(false); }} />}
+    <footer className="border-t border-line px-4 py-7 text-center text-sm text-soft">{t.foot} <button type="button" className="link" onClick={() => setTour(true)}>{t.again2}</button></footer>
     {slug && <Desk key={slug} slug={slug} lang={lang} tasks={o.tasks(slug)} onAssign={(a) => o.assign(slug, a)} onClose={close} data={<BrowserData o={o} slug={slug} lang={lang} />} />}</div>;
 }

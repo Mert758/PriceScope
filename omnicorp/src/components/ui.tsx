@@ -8,7 +8,7 @@ const KIND: Record<Kind, string> = {
   light: "border border-navy-3 text-white hover:bg-navy-2",
 };
 export function Button({ kind = "secondary", busy, className = "", children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: Kind; busy?: boolean }) {
-  return <button type="button" {...p} disabled={p.disabled || busy} aria-busy={busy || undefined} className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-md px-3.5 py-1.5 font-medium transition-colors disabled:opacity-50 ${KIND[kind]} ${className}`}>{busy ? "Working…" : children}</button>;
+  return <button type="button" {...p} disabled={p.disabled || busy} aria-busy={busy || undefined} className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-md px-3.5 py-1.5 font-medium transition-colors disabled:opacity-50 ${busy ? "working" : ""} ${KIND[kind]} ${className}`}>{children}</button>;
 }
 export function Page({ title, intro, actions, children }: { title: ReactNode; intro?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   return <div className="mx-auto max-w-6xl px-4 py-7 sm:px-8">
@@ -71,4 +71,4 @@ export function Progress({ done, total }: { done: number; total: number }) {
   const p = total ? Math.round((done / total) * 100) : 0;
   return <div className="flex items-center gap-3"><div role="progressbar" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} aria-label="Progress" className="h-1.5 w-full min-w-20 overflow-hidden rounded-full bg-line"><div className={`h-full transition-[width] duration-500 ${p === 100 ? "bg-green" : "bg-blue"}`} style={{ width: `${p}%` }} /></div><span className="whitespace-nowrap text-sm text-soft">{done} of {total}</span></div>;
 }
-export const Table = ({ head, children }: { head: string[]; children: ReactNode }) => <div className="overflow-x-auto"><table className="w-full text-left"><thead><tr className="border-b border-line text-sm text-soft">{head.map((h, i) => <th key={i} className="whitespace-nowrap py-2 pr-4 font-medium">{h || <span className="sr-only">Actions</span>}</th>)}</tr></thead><tbody className="[&_td]:py-2.5 [&_td]:pr-4 [&_tr]:border-b [&_tr]:border-line">{children}</tbody></table></div>;
+export const Table = ({ head, children }: { head: string[]; children: ReactNode }) => <div className="relative overflow-x-auto"><table className="w-full text-left"><thead><tr className="border-b border-line text-sm text-soft">{head.map((h, i) => <th key={i} className="whitespace-nowrap py-2 pr-4 font-medium">{h || <span className="sr-only">Actions</span>}</th>)}</tr></thead><tbody className="[&_td]:py-2.5 [&_td]:pr-4 [&_tr]:border-b [&_tr]:border-line">{children}</tbody></table></div>;

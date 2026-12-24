@@ -6,20 +6,20 @@ import { useToast } from "./toast.tsx";
 import type { AiConfigRow, CompanyRow, Config, Role } from "./types.ts";
 
 interface App {
-  user: { id: string; email: string; name: string }; company: CompanyRow; companies: CompanyRow[]; role: Role; departments: number[] | null;
+  user: { id: string; email: string; name: string }; company: CompanyRow; companies: CompanyRow[]; role: Role; departments: number[] | null; /** False when the owner's trial or plan has ended: reading only. */ open: boolean;
   canWrite: boolean; canManage: boolean; isAdmin: boolean; switchCompany: (id: string) => void; config: Record<number, Config>; ai: AiConfigRow;
   money: (n: number) => string; time: (iso: string) => string; day: (iso: string) => string;
 }
 const Ctx = createContext<App | null>(null);
 export const useApp = () => useContext(Ctx)!;
 
-export function AppProvider({ value, children }: { value: Pick<App, "user" | "company" | "companies" | "role" | "departments" | "switchCompany"> & { configs: Config[]; ai: AiConfigRow }; children: ReactNode }) {
+export function AppProvider({ value, children }: { value: Pick<App, "user" | "company" | "companies" | "role" | "departments" | "switchCompany" | "open"> & { configs: Config[]; ai: AiConfigRow }; children: ReactNode }) {
   const v = useMemo<App>(() => {
     const { configs, company, role } = value, timeZone = company.time_zone;
     const f = (o: Intl.DateTimeFormatOptions) => { try { return new Intl.DateTimeFormat("en-GB", { ...o, timeZone }); } catch { return new Intl.DateTimeFormat("en-GB", o); } };
     const t = f({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), d = f({ day: "numeric", month: "short", year: "numeric" });
     return {
-      ...value, config: Object.fromEntries(configs.map((c) => [c.department_id, c])), canWrite: role !== "viewer", canManage: ["owner", "admin", "manager"].includes(role), isAdmin: ["owner", "admin"].includes(role),
+      ...value, config: Object.fromEntries(configs.map((c) => [c.department_id, c])), canWrite: role !== "viewer" && value.open, canManage: value.open && ["owner", "admin", "manager"].includes(role), isAdmin: ["owner", "admin"].includes(role),
       money: (n) => money(n, company.currency), time: (iso) => t.format(new Date(iso)), day: (iso) => (iso.length === 10 ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(iso)) : d.format(new Date(iso))),
     };
   }, [value]);

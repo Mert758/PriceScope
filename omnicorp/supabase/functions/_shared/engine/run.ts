@@ -1,7 +1,7 @@
 import { jobById, runJob } from "./jobs.ts";
 import { bySlug } from "./departments/index.ts";
 import { type Context, type DepartmentOutput, type Field, type Figure, Out, type Rec } from "./types.ts";
-import { fold, money, fmt, sum } from "./util.ts";
+import { fold, isDay, money, fmt, sum } from "./util.ts";
 
 /** How much a finding is worth as evidence. */
 const WEIGHT: Record<string, number> = { data: 1, calculation: 1, document: 0.9, ai: 0.5, assumption: 0.3, template: 0.2 };
@@ -35,7 +35,7 @@ export function checkField(f: Field, v: unknown): string | null {
     if (!Number.isFinite(n)) return `${f.label} must be a number.`;
     if (f.min !== undefined && n < f.min) return `${f.label} must be at least ${f.min}.`;
     if (f.max !== undefined && n > f.max) return `${f.label} must be at most ${f.max}.`;
-  } else if (f.type === "date" && !(/^\d{4}-\d{2}-\d{2}$/.test(String(v)) && !isNaN(Date.parse(String(v))))) return `${f.label} must be a date.`;
+  } else if (f.type === "date" && !isDay(String(v))) return `${f.label} must be a date.`;
   else if (f.type === "month" && !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(v))) return `${f.label} must be a month.`;
   else if (f.type === "select" && !f.options!.includes(String(v))) return `${f.label} has an unknown value.`;
   return null;

@@ -32,7 +32,10 @@ export const list = (a: string[], max = 4) => {
   return s.length > 1 ? `${s.slice(0, -1).join(", ")} and ${s[s.length - 1]}` : s[0] ?? "";
 };
 export const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5);
-export const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+/** Stays within the year 9999, so an absurd number cannot produce an impossible date. */
+export const addDays = (d: string, n: number) => new Date(Math.max(-6e13, Math.min(253402214400000, Date.parse(d) + (Number.isFinite(n) ? n : 0) * 864e5))).toISOString().slice(0, 10);
+/** A real calendar day: 30 February is refused. */
+export const isDay = (v: string) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const t = new Date(v + "T00:00:00Z"); return !isNaN(t.getTime()) && t.toISOString().slice(0, 10) === v; };
 
 /** Least-squares line through equally spaced points. */
 export function trend(y: number[]) {

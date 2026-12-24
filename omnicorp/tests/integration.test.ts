@@ -1,6 +1,7 @@
 // Runs against a real Supabase stack (npm run db:start). Covers the workflow, permissions and company isolation.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
 import { after, before, test } from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -36,7 +37,23 @@ const until = async (f: () => Promise<boolean>, what: string) => { for (let i = 
 const rows = async (q: PromiseLike<{ data: any; error: any }>) => { const { data, error } = await q; assert.ifError(error); return data as any[]; };
 
 let A: Awaited<ReturnType<typeof user>>, B: typeof A, V: typeof A, M: typeof A, demo: string, other: string, command: string;
-before(async () => { [A, B, V, M] = await Promise.all(["owner", "stranger", "viewer", "limited"].map(user)); });
+// Stand-in for the AI services and the shop: supabase/functions/.env points AI_MOCK_URL and SHOPIFY_MOCK_URL here (see README).
+const standIn = createServer((req, res) => {
+  let b = ""; req.on("data", (d) => (b += d)).on("end", () => {
+    const u = req.url!, h = req.headers, key = h["x-api-key"] ?? h["xi-api-key"] ?? h["x-goog-api-key"] ?? String(h.authorization ?? "").replace("Bearer ", ""), send = (j: unknown, s = 200) => { res.statusCode = s; res.end(JSON.stringify(j)); };
+    if (u.startsWith("/products/")) { const pro = u.includes("pro.js"); return send({ title: pro ? "Pro" : "Starter", variants: [{ id: pro ? 72 : 71, price: pro ? 4990 : 1990 }], selling_plan_groups: [{ selling_plans: [{ id: 700, name: "Every year" }, { id: pro ? 702 : 701, name: "Deliver every month" }] }] }); }
+    if (u === "/cart.js") return send({ currency: "EUR" });
+    if (!String(key).startsWith("good-key")) return send({ error: { message: "invalid_api_key" } }, 401);
+    if (u.startsWith("/v1/models")) return send({ data: [{ id: "gpt-stand-in", display_name: "Stand-in", created: 1 }, { id: "gpt-image", created: 2 }] });
+    if (u.startsWith("/v1beta/models?")) return send({ models: [{ name: "models/gemini-stand-in", supportedGenerationMethods: ["generateContent"] }] });
+    if (u.startsWith("/v2/voices")) return send({ voices: [{ voice_id: "voice-1", name: "Ada" }], has_more: false });
+    if (u.startsWith("/v1/text-to-speech/voice-1")) return res.end("ID3-sound");
+    if (u === "/v1/responses") return send({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: '```json\n{"findings":["Checks help."],"recommendations":["Check more."],"risks":[],"document":{"title":"Letter","text":"Dear team, this letter about quality comes from the stand-in."}}\n```' }] }], usage: { input_tokens: 5, output_tokens: 6 } });
+    send({}, 404);
+  });
+});
+before(async () => {
+  await new Promise<void>((r) => standIn.listen(4910, "0.0.0.0", r)); [A, B, V, M] = await Promise.all(["owner", "stranger", "viewer", "limited"].map(user)); });
 
 test("demo company: the whole workflow from command to report", async () => {
   demo = (await call(A.c, "orchestrator", { action: "demo" })).company_id;
@@ -248,6 +265,52 @@ test("a job for one department delivers a finished document", async () => {
   await assert.rejects(send({ id: "finance.cash", inputs: {} }, M.c), /No department|access/i);
 });
 
+test("subscription: trial end, reading only, Shopify payment, refund, claim", async () => {
+  const P = await user("payer"), Q = await user("other-payer"), secret = "shpss_test_secret";
+  const company = (await P.c.rpc("create_company", { p_name: "Paying" })).data as string; assert.ok(company);
+  assert.ok((await A.c.rpc("admin_dashboard")).error, "nobody but the administrator"); await assert.rejects(call(A.c, "platform", { action: "shop", products: {} }), /administrator/);
+  await admin.from("platform_admins").insert({ user_id: A.id }); const save = (o: object) => call(A.c, "platform", { action: "shop", products: { starter: "https://shop.example.com/products/starter", pro: "https://shop.example.com/products/pro" }, secret, ...o });
+  await assert.rejects(save({ products: { starter: "http://10.0.0.1/products/x" } }), /not a link/); await assert.rejects(save({ products: { starter: "https://shop.example.com/products/starter", pro: "https://shop.example.com/products/starter" } }), /its own product/);
+  const saved = await save({}); assert.equal(saved.products.pro.price, 49.9); assert.equal(saved.products.pro.plan, "702");
+  const info = (await createClient(url, anon).rpc("site_info")).data; assert.ok(info.selling && info.plans.find((p: any) => p.id === "pro").shop.price === 49.9 && !JSON.stringify(info).includes("secret") && !JSON.stringify(info).includes("variant"));
+  await admin.from("subscriptions").update({ paid_until: new Date(Date.now() - 1000).toISOString() }).eq("user_id", P.id);
+  assert.equal((await P.c.rpc("company_access", { p_company: company })).data, false); assert.equal((await rows(P.c.from("companies").select("id").eq("id", company))).length, 1, "reading stays possible");
+  assert.ok((await P.c.from("business_records").insert({ company_id: company, department_id: 2, data: {} })).error); await assert.rejects(call(P.c, "orchestrator", { action: "submit", company_id: company, text: "Reduce expenses" }), /Access has ended/); assert.ok((await P.c.rpc("create_company", { p_name: "x" })).error);
+  assert.match((await call(P.c, "platform", { action: "buy", plan: "pro" })).url, /shop\.example\.com\/products\/pro\?variant=72&selling_plan=702/); await assert.rejects(call(P.c, "platform", { action: "buy", plan: "business" }), /cannot be bought/);
+  const hook = async (topic: string, body: object, key = secret) => { const raw = JSON.stringify(body), r = await fetch(`${url}/functions/v1/shopify-webhook`, { method: "POST", headers: { "x-shopify-topic": topic, "x-shopify-hmac-sha256": createHmac("sha256", key).update(raw).digest("base64") }, body: raw }); return { s: r.status, b: await r.json() }; };
+  const order = (id: number, email: string, variant = 72, extra = {}) => ({ id, name: `#${id}`, email, currency: "EUR", customer: { id: id * 10 }, line_items: [{ variant_id: variant, price: "49.90" }], ...extra }), n = Date.now() % 1e9;
+  assert.equal((await hook("orders/paid", order(n, P.email), "wrong")).s, 401); assert.deepEqual((await hook("orders/paid", order(n, P.email, 999))).b, { ignored: "no plan in this order" }); assert.ok((await hook("orders/paid", order(n, P.email, 72, { test: true }))).b.ignored);
+  assert.equal((await hook("orders/paid", order(n, P.email.toUpperCase()))).b.result, "applied"); assert.equal((await hook("orders/paid", order(n, P.email))).b.result, "known", "a repeated message counts once");
+  let mine = (await P.c.rpc("my_account")).data; assert.ok(mine.open && mine.status === "active" && mine.plan === "pro"); const until = Date.parse(mine.paid_until); assert.ok(until > Date.now() + 27 * 864e5 && until < Date.now() + 32 * 864e5);
+  await hook("orders/paid", { ...order(n + 1, "changed@example.com"), customer: { id: n * 10 } }); mine = (await P.c.rpc("my_account")).data; assert.ok(Date.parse(mine.paid_until) > until + 27 * 864e5, "the renewal adds a month, found by the shop's customer");
+  await hook("refunds/create", { order_id: n + 1, transactions: [{ kind: "refund", status: "success", amount: "10.00" }] }); assert.ok((await P.c.rpc("my_account")).data.open, "a small refund changes nothing");
+  await hook("refunds/create", { order_id: n + 1, transactions: [{ kind: "refund", status: "success", amount: "39.90" }] }); assert.equal((await P.c.rpc("my_account")).data.open, false);
+  assert.equal((await hook("orders/paid", order(n + 2, "elsewhere@example.com", 71))).b.result, "unmatched"); assert.equal((await Q.c.rpc("shopify_claim", { p_email: "elsewhere@example.com", p_number: "#1" })).data, false); assert.equal((await Q.c.rpc("shopify_claim", { p_email: "Elsewhere@example.com", p_number: String(n + 2) })).data, true);
+  assert.equal((await Q.c.rpc("my_account")).data.plan, "starter"); assert.equal((await P.c.rpc("shopify_claim", { p_email: "elsewhere@example.com", p_number: String(n + 2) })).data, false, "one payment, one account");
+  for (let i = 0; i < 9; i++) await Q.c.rpc("shopify_claim", { p_email: "x@example.com", p_number: String(i) }); assert.ok((await Q.c.rpc("shopify_claim", { p_email: "x@example.com", p_number: "99" })).error, "guessing is limited");
+  await Q.c.rpc("create_company", { p_name: "One" }); assert.match((await Q.c.rpc("create_company", { p_name: "Two" })).error!.message, /plan includes 1/);
+  const d = (await A.c.rpc("admin_dashboard")).data; assert.ok(d.accounts >= 4 && d.revenue.length && !JSON.stringify(d).includes("secret_id") && !JSON.stringify(d).includes(secret));
+  assert.ifError((await A.c.rpc("admin_set_account", { p_user: P.id, p_plan: "business", p_until: null, p_open_end: true, p_suspended: false })).error); mine = (await P.c.rpc("my_account")).data; assert.ok(mine.open && mine.plan === "business" && mine.source === "manual");
+  assert.ifError((await A.c.rpc("admin_set_account", { p_user: P.id, p_plan: "business", p_until: null, p_open_end: true, p_suspended: true })).error); assert.equal((await P.c.rpc("my_account")).data.open, false);
+  assert.ok((await P.c.rpc("admin_set_account", { p_user: P.id, p_plan: "business", p_until: null, p_open_end: true, p_suspended: false })).error); assert.ok((await P.c.from("subscriptions").select("*")).error); assert.ok((await P.c.from("site_settings").select("*")).error); assert.ok((await P.c.from("platform_admins").insert({ user_id: P.id })).error);
+  assert.ifError((await A.c.rpc("admin_save_contact", { p: { email: "hello@example.com", phone: "+49 1", evil: "x" } })).error); assert.deepEqual((await P.c.rpc("site_info")).data.contact, { email: "hello@example.com", phone: "+49 1" });
+  assert.ifError((await createClient(url, anon).rpc("send_contact", { p_name: "V", p_email: "v@example.com", p_message: "Hi" })).error); assert.ok((await A.c.rpc("admin_requests")).data.some((r: any) => r.message === "Hi"));
+  await call(A.c, "platform", { action: "shop", off: true }); await admin.from("site_settings").update({ value: {} }).eq("key", "contact"); await admin.from("contact_requests").delete().gt("id", 0); await admin.from("shopify_orders").delete().neq("id", ""); await admin.from("platform_admins").delete().eq("user_id", A.id); await admin.from("companies").delete().eq("created_by", Q.id); await admin.from("companies").delete().eq("id", company); for (const u of [P, Q]) await admin.auth.admin.deleteUser(u.id);
+});
+
+test("own AI accounts per department", async () => {
+  const conn = (o: object, c = A.c) => call(c, "connections", { company_id: demo, ...o });
+  await assert.rejects(conn({ action: "check", provider: "anthropic", key: "wrong-key-000" }), /does not accept/); await assert.rejects(conn({ action: "check", provider: "anthropic", key: "good-key-1234" }, M.c), /role/); await assert.rejects(conn({ action: "check", provider: "anthropic", key: "good-key-1234" }, B.c), /not found/i);
+  for (const provider of ["anthropic", "openai", "google"]) assert.ok((await conn({ action: "check", provider, key: "good-key-1234" })).options.length, provider);
+  await assert.rejects(conn({ action: "connect", department_id: 17, provider: "openai", model: "gpt-9", key: "" }), /Paste the key/); await conn({ action: "connect", department_id: 17, provider: "openai", model: "gpt-stand-in", key: "good-key-1234" }); await conn({ action: "connect", department_id: 5, provider: "elevenlabs", model: "voice-1", key: "good-key-9999" });
+  const list = await rows(A.c.from("ai_connections").select("id, department_id, provider, hint")); assert.deepEqual(list.map((c) => [c.department_id, c.hint]).sort(), [[17, "1234"], [5, "9999"]].sort()); assert.ok((await A.c.from("ai_connections").select("secret_id")).error, "no way to the key"); assert.equal((await rows(B.c.from("ai_connections").select("id"))).length, 0);
+  const id = (await call(A.c, "orchestrator", { action: "submit", company_id: demo, text: "Write a letter about quality", departments: ["quality"] })).command_id; await finished(A.c, id);
+  const [r] = await rows(A.c.from("department_reports").select("output, engine").eq("command_id", id)); assert.equal(r.engine, "rules+ai"); assert.equal(r.output.document.by, "ai"); assert.ok(r.output.findings.some((f: any) => f.source === "gpt-stand-in"));
+  const other = (await call(A.c, "orchestrator", { action: "submit", company_id: demo, text: "Look at the stock", departments: ["logistics"] })).command_id; assert.equal((await finished(A.c, other)).engine, "rules", "other departments do not use this account");
+  assert.equal(Buffer.from((await conn({ action: "speak", department_id: 5, text: "Hello" })).audio, "base64").toString(), "ID3-sound"); await assert.rejects(conn({ action: "speak", department_id: 6, text: "Hello" }), /No voice/); await assert.rejects(conn({ action: "speak", department_id: 5, text: "x".repeat(2501) }), /2,500/);
+  const before = (await admin.rpc("connection_use", { p_company: demo, p_department: 17, p_kind: "text" })).data; assert.equal(before[0].secret, "good-key-1234"); assert.ifError((await A.c.from("ai_connections").delete().eq("company_id", demo)).error); assert.equal((await rows(A.c.from("ai_connections").select("id"))).length, 0);
+});
+
 test("cancelling stops a command", async () => {
   const id = (await call(A.c, "orchestrator", { action: "submit", company_id: demo, text: "Analyze my company", mode: "plan_only" })).command_id;
   await call(A.c, "orchestrator", { action: "cancel_command", command_id: id });
@@ -263,6 +326,7 @@ test("company-wide report", async () => {
   }
 });
 after(async () => {
+  standIn.close();
   for (const id of [demo, other].filter(Boolean)) await admin.from("companies").delete().eq("id", id);
   for (const u of [A, B, V, M]) await admin.auth.admin.deleteUser(u.id);
 });

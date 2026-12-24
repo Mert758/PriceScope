@@ -62,6 +62,14 @@ Hesap açın ve **Open the demo company** ile kurgusal NOVATECH şirketini deney
 5. `.env.local` dosyasına yeni projenin adresini ve anon anahtarını yazın, `npm run build` çalıştırın, `dist/` klasörünü herhangi bir statik sunucuya yükleyin.
 6. `npx supabase secrets set APP_ORIGIN=https://siteniz.com`
 
+## Üyelik, ödeme ve yönetici
+
+- Her yeni hesap bir deneme süresiyle başlar (varsayılan 14 gün). Süre bitince her şey okunabilir kalır, değişiklik yapılamaz.
+- **Yönetici olmak:** Kaydolun, sonra Supabase SQL Editor'de çalıştırın: `insert into platform_admins select id from users where email = 'siz@ornek.com';` Panel: `#/admin`.
+- **Shopify:** Yönetim → Ödeme yöntemi. Her plan için aylık abonelikli bir ürün açın, bağlantılarını ve webhook imza anahtarını yapıştırın. "Order payment" ve "Refund create" webhook'larının adresi panelde yazar. Her ödeme hesabı bir ay açar, tam iade kapatır. Gecikmeli yenilemeye 3 gün tanınır. Uygulama anahtarı gerekmez.
+- **Kendi yapay zekâ hesabı:** Her departman kendi Anthropic, OpenAI, Google (metin) veya ElevenLabs (ses) hesabını kullanabilir. Anahtarlar Supabase Vault'ta şifreli durur, tarayıcıya yalnızca son dört karakter gider.
+- **Tanıtım turu** ilk girişte bir kez açılır, atlanabilir ve hesap menüsünden yeniden başlatılabilir.
+
 ## Ortam değişkenleri
 
 | Değişken | Yer | Açıklama |
@@ -86,6 +94,9 @@ AI settings sayfasında Ollama adresini ve model adını girin, bağlantıyı ko
 ```bash
 npm test                  # motor (veritabanı gerekmez)
 npm run test:integration  # db:start ve functions çalışırken
+# Entegrasyon testi için supabase/functions/.env dosyasına yerel vekil sunucu adresi de gerekir:
+# AI_MOCK_URL=http://host.docker.internal:4910
+# SHOPIFY_MOCK_URL=http://host.docker.internal:4910
 npm run build             # tip kontrolü ve derleme
 ```
 

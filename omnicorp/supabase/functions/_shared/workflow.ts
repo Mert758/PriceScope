@@ -1,5 +1,5 @@
 // The orchestrator: turns a command into tasks, runs them in dependency order, checks the results and writes the report.
-import { type AiConfig, ask, texts } from "./ai.ts";
+import { type AiConfig, ask, ownAccount, texts } from "./ai.ts";
 import { byId, bySlug, DEPARTMENTS } from "./engine/departments/index.ts";
 import { INTENTS } from "./engine/intents.ts";
 import { ACTIONS, sectorOf } from "./engine/parse.ts";
@@ -144,10 +144,11 @@ async function execute(t: any) {
       // What another department's AI wrote is no evidence, or an invented number would vouch for itself.
       Object.values(shared.reports).map((r) => [r.findings.filter((f) => f.basis !== "ai").slice(0, 3), r.figures])]);
     let engine: "rules" | "rules+ai" = "rules";
-    if (ai?.enabled) {
-      engine = await enrich(ai, t, ctx, out, conf.instructions, !!command.plan.solo, evidence) ? "rules+ai" : "rules";
+    const own = ai ? await ownAccount(t.company_id, t.department_id) : null, model = own?.model ?? ai?.model ?? "";
+    if (ai && (own || ai.enabled)) {
+      engine = await enrich(ai, t, ctx, out, conf.instructions, !!command.plan.solo, evidence, model) ? "rules+ai" : "rules";
       if (engine === "rules") out.notes.push("The AI model was not available. This report is rule-based.");
-      await mark(4, engine === "rules" ? "failed" : "done", engine === "rules" ? "Not available, continued rule-based" : `${ai.model} added its analysis`);
+      await mark(4, engine === "rules" ? "failed" : "done", engine === "rules" ? "Not available, continued rule-based" : `${model} added its analysis`);
     } else await mark(4, "skipped", "AI is off, the report is rule-based");
     if (!(await move("in_progress", { status: "under_review" }))) return;
 
@@ -211,7 +212,7 @@ async function collect(t: any) {
 }
 
 /** Lets the shared model add judgement. Numbers stay the rule engine's; the model may only refer to them. */
-async function enrich(ai: AiConfig, t: any, c: Context, out: DepartmentOutput, instructions: string, solo: boolean, evidence: string): Promise<boolean> {
+async function enrich(ai: AiConfig, t: any, c: Context, out: DepartmentOutput, instructions: string, solo: boolean, evidence: string, model: string): Promise<boolean> {
   const d = byId[t.department_id];
   const answer = await ask(ai, {
     purpose: "department", command_id: t.command_id, department_id: t.department_id,
@@ -234,7 +235,7 @@ async function enrich(ai: AiConfig, t: any, c: Context, out: DepartmentOutput, i
   }
   const f = texts(answer?.findings, 3), r = texts(answer?.recommendations, 3), k = texts(answer?.risks, 3);
   if (!f.length && !r.length && !k.length && out.document?.by !== "ai") return false;
-  out.findings.push(...f.map((text) => ({ text, basis: "ai" as const, source: ai.model })));
+  out.findings.push(...f.map((text) => ({ text, basis: "ai" as const, source: model })));
   out.recommendations.push(...r.map((text) => ({ text, priority: "medium" as const, basis: "ai" as const })));
   out.risks.push(...k.map((text) => ({ text, severity: "medium" as const, basis: "ai" as const })));
   out.confidence = confidence(out, c.missing.length, c.records.length > 0 || Object.keys(c.reports).length > 0);

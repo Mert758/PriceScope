@@ -4,9 +4,10 @@ import { byId, bySlug } from "../_shared/engine/departments/index.ts";
 import { MARKETS, parseParams } from "../_shared/engine/parse.ts";
 import { REPORT_TYPES, type ReportType } from "../_shared/engine/report.ts";
 import { showFigure } from "../_shared/engine/run.ts";
+import { isDay } from "../_shared/engine/util.ts";
 import type { Params } from "../_shared/engine/types.ts";
 import { removeDocument, store } from "../_shared/documents.ts";
-import { type Caller, db, log, member, ok, seesDepartment, serve, UserError, uuid } from "../_shared/server.ts";
+import { blocked, type Caller, db, log, member, ok, seesDepartment, serve, UserError, uuid } from "../_shared/server.ts";
 import { advance, requeue, submit, writeReport } from "../_shared/workflow.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
@@ -19,7 +20,7 @@ function work(command: string) {
 }
 
 const PRIORITY = ["low", "normal", "high", "urgent"], MODES = ["auto", "review", "plan_only"];
-const date = (v: unknown) => { if (v === undefined || v === null || v === "") return null; if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v) || isNaN(Date.parse(v))) throw new UserError("The date is not valid."); return v; };
+const date = (v: unknown) => { if (v === undefined || v === null || v === "") return null; if (typeof v !== "string" || !isDay(v)) throw new UserError("The date is not valid."); return v; };
 const text = (v: unknown, min: number, max: number, what: string) => { const s = typeof v === "string" ? v.trim() : ""; if (s.length < min || s.length > max) throw new UserError(`${what} must have ${min} to ${max} characters.`); return s; };
 
 function cleanParams(v: any): Params {
@@ -62,6 +63,7 @@ const tid = (t: any) => `T-${t.number}`;
 const actions: Record<string, (b: any, c: Caller) => Promise<unknown>> = {
   async submit(b, c) {
     const company_id = uuid(b.company_id), me = await member(c, company_id, "write");
+    if (await blocked(company_id, true) === "limit") throw new UserError("This month's commands are used up. A larger plan includes more.", 402);
     const hour = new Date(Date.now() - 36e5).toISOString();
     const { count } = await db.from("commands").select("id", { count: "exact", head: true }).eq("company_id", company_id).gte("created_at", hour);
     if ((count ?? 0) >= 60) throw new UserError("This company sent 60 commands in the last hour. Wait a little.", 429);

@@ -26,6 +26,7 @@ export function NexusHome() {
   const working = x.tasks.filter((t) => ["analyzing", "in_progress", "under_review"].includes(t.status)), state = x.live || c.send.isPending ? "work" : listening ? "listen" : "rest";
   const line = typing ? c.note : x.live ? (working.length ? `${working.map((t) => deptName(t.department_id)).join(", ")} ${working.length === 1 ? "is" : "are"} working.` : "Handing over to the next departments.") : x.c ? "" : `${greeting(company.time_zone)}${user.name ? `, ${user.name.split(" ")[0]}` : ""}. All departments are standing by.`;
   return <div className="relative grid min-h-[calc(100dvh-7.5rem)] grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto] md:h-[calc(100dvh-3.75rem)] md:min-h-[34rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
+    <h1 className="sr-only">Command Center</h1>
     <section aria-label="AI core" className="relative flex min-h-0 flex-col">
       <div className="relative min-h-[17rem] flex-1 sm:min-h-[20rem]"><div className="absolute inset-0"><Core nodes={nodes} mood={state} pulse={`${c.text}|${x.c?.status}|${x.tasks.filter((t) => t.status === "completed").length}`} onPick={(s) => typing ? c.toggle(s) : nav(`/departments/${s}`)} label={typing ? c.note : `${working.length} of ${DEPARTMENTS.length} departments are working`} /></div>
         <button type="button" onClick={() => setFeed(!feed)} aria-expanded={feed} className="absolute right-4 top-3 hidden rounded border border-navy-3 bg-navy/80 px-3 py-1.5 text-sm text-mist hover:text-ink sm:block xl:hidden">{feed ? "Hide live activity" : "Live activity"}</button></div>

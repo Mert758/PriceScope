@@ -1,4 +1,5 @@
 // One shared AI layer for all departments. Ollama or any OpenAI-compatible server.
+import { complete, type Provider } from "./providers.ts";
 import { db, UserError } from "./server.ts";
 
 export interface AiConfig {
@@ -52,10 +53,16 @@ async function sha(s: string) {
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** The company's own account for a department (or for all of them) comes before the shared model. */
+export async function ownAccount(company: string, department?: number): Promise<{ provider: Exclude<Provider, "elevenlabs">; model: string; secret: string } | null> {
+  const { data } = await db.rpc("connection_use", { p_company: company, p_department: department ?? null, p_kind: "text" }); return data?.[0] ?? null;
+}
 export interface Ask { purpose: string; system: string; user: string; schema: Record<string, unknown>; command_id?: string; department_id?: number; timeout?: number }
 /** Asks the model for JSON. Returns null when it is unavailable or answers with something unusable: callers continue rule-based. */
 export async function ask(c: AiConfig | null, a: Ask): Promise<any | null> {
-  if (!c?.enabled || !c.endpoint || !c.model) return null;
+  if (!c) return null;
+  const own = await ownAccount(c.company_id, a.department_id); if (own) return askOwn(c, own, a);
+  if (!c.enabled || !c.endpoint || !c.model) return null;
   const user = a.user.slice(0, c.max_context_chars);
   const key = await sha(JSON.stringify([c.provider, c.endpoint, c.model, c.temperature, a.system, user, a.schema]));
   const row = { company_id: c.company_id, command_id: a.command_id ?? null, department_id: a.department_id ?? null, purpose: a.purpose, model: c.model };
@@ -85,6 +92,16 @@ export async function ask(c: AiConfig | null, a: Ask): Promise<any | null> {
     if (!(e instanceof SyntaxError)) await db.from("ai_model_configs").update({ status: "offline", status_message: error.slice(0, 200), status_checked_at: new Date().toISOString() }).eq("company_id", c.company_id);
     return null;
   }
+}
+async function askOwn(c: AiConfig, own: NonNullable<Awaited<ReturnType<typeof ownAccount>>>, a: Ask): Promise<any | null> {
+  const user = a.user.slice(0, c.max_context_chars), key = await sha(JSON.stringify(["own", own.provider, own.model, a.system, user, a.schema])), row = { company_id: c.company_id, command_id: a.command_id ?? null, department_id: a.department_id ?? null, purpose: a.purpose, model: own.model };
+  if (c.cache_enabled) { const { data } = await db.from("ai_cache").select("response").eq("company_id", c.company_id).eq("key", key).gte("created_at", new Date(Date.now() - c.cache_hours * 36e5).toISOString()).maybeSingle(); if (data) { await db.from("ai_calls").insert({ ...row, cached: true, ok: true }); return data.response; } }
+  const start = Date.now();
+  try {
+    const r = await complete(own.provider, own.secret, own.model, `${a.system}\nAnswer with one JSON object and nothing else. It must match this JSON schema: ${JSON.stringify(a.schema)}`, user, a.timeout ?? 90000), out = JSON.parse(r.text.replace(/^[^{]*/, "").replace(/[^}]*$/, ""));
+    await db.from("ai_calls").insert({ ...row, ok: true, duration_ms: Date.now() - start, prompt_tokens: r.input, output_tokens: r.output });
+    if (c.cache_enabled) await db.from("ai_cache").upsert({ company_id: c.company_id, key, response: out, created_at: new Date().toISOString() }); return out;
+  } catch (e) { await db.from("ai_calls").insert({ ...row, ok: false, duration_ms: Date.now() - start, error: (e instanceof SyntaxError ? "The model did not answer in the expected form" : e instanceof Error ? e.message : "Unknown error").slice(0, 300) }); return null; }
 }
 /** Text the model returned, cleaned and limited. */
 export const texts = (v: unknown, max: number, len = 400): string[] =>

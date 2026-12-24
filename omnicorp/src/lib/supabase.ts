@@ -3,7 +3,7 @@ import { key, url } from "./configured.ts";
 
 export const supabase = createClient(url || "http://missing.invalid", key || "missing", { auth: { flowType: "pkce" } });
 
-type Fn = "orchestrator" | "knowledge" | "ai";
+type Fn = "orchestrator" | "knowledge" | "ai" | "connections" | "platform";
 /** Calls a server function and turns its error text into a readable message. */
 export async function call<T = any>(fn: Fn, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke(fn, { body });

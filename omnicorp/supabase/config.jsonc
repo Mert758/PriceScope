@@ -506,6 +506,9 @@
   "functions": {
     "orchestrator": { "verify_jwt": false },
     "knowledge": { "verify_jwt": false },
-    "ai": { "verify_jwt": false }
+    "ai": { "verify_jwt": false },
+    "connections": { "verify_jwt": false },
+    "platform": { "verify_jwt": false },
+    "shopify-webhook": { "verify_jwt": false }
   }
 }

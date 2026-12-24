@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { fmt } from "@engine/util.ts";
 import { Stats } from "../components/Charts.tsx";
+import { Connections } from "../components/Connections.tsx";
 import { Button, deptName, Empty, Field, Form, Load, Page, Problem, Section, Status, Table, Toggle } from "../components/ui.tsx";
 import { supabase, useAction, useApp, useRows } from "../lib/app.tsx";
 import { call } from "../lib/supabase.ts";
@@ -16,7 +17,9 @@ export default function AiSettings() {
   const toggle = useAction((enabled: boolean) => patch({ enabled }), { done: "Settings saved" }), more = useAction(() => patch(s), { done: "Settings saved" }), clear = useAction(() => post("clear_cache"), { done: "Cache emptied" });
   const calls = useRows<Call[]>(["ai-calls"], (c) => supabase.from("ai_calls").select("*").eq("company_id", c).order("id", { ascending: false }).limit(500), { enabled: isAdmin }), list = calls.data ?? [];
   if (!isAdmin) return <Page title="AI settings"><Empty title="Only owners and admins can open these settings">AI is currently {ai.enabled ? "on" : "off"}.</Empty></Page>;
-  return <Page title="AI settings" intro="One shared model serves all 20 departments. Without it, everything keeps working with fixed rules, and reports say so.">
+  return <Page title="AI settings" intro="Connect your own accounts per department, or one model for all of them. Without either, everything keeps working with fixed rules, and reports say so.">
+    <div id="own-ai"><Section title="Your own AI accounts"><Connections /></Section></div>
+    <h2 className="mb-3 text-lg font-semibold">Shared model on your own server</h2>
     <div className="mb-9 flex flex-wrap items-center justify-between gap-5 rounded-md bg-wash p-5"><div><p className="font-semibold">Use the AI model</p><div className="mt-1 flex flex-wrap items-center gap-3"><Status value={ai.status} />{ai.status_checked_at && <span className="text-sm text-soft">Checked {time(ai.status_checked_at)}</span>}</div>{ai.status_message && <p className="mt-1 max-w-prose text-red">{ai.status_message}</p>}</div><Toggle label="Use the AI model" checked={ai.enabled} disabled={toggle.isPending || !ai.endpoint || !ai.model} onChange={(v) => toggle.mutate(v)} /></div>
     <div className="grid gap-x-12 lg:grid-cols-2">
       <Section title="Connection"><Form className="space-y-3" onSubmit={() => save.mutate(key || undefined)}>

@@ -228,7 +228,7 @@ export const accounting: Department = {
     const cats = Object.entries(group(exp, "category")).map(([label, v]) => ({ label, value: sum(v.map((r) => num(r.amount))) })).sort((a, b) => b.value - a.value);
     if (cats.length) {
       o.series.push({ title: "Expenses by category", unit: "money", points: cats.slice(0, 8) });
-      o.find(`The largest expense category is ${cats[0].label.toLowerCase()} with ${m(cats[0].value)}, ${pct((cats[0].value / sum(cats.map((x) => x.value))) * 100, 0)} of recorded expenses.`);
+      o.find(`The largest expense category is ${cats[0].label.toLowerCase()} with ${m(cats[0].value)}, ${pct((cats[0].value / (sum(cats.map((x) => x.value)) || 1)) * 100, 0)} of recorded expenses.`);
     }
     if (late.length) {
       o.find(`${plural(late.length, "invoice")} worth ${m(lateSum)} ${late.length === 1 ? "is" : "are"} overdue.`, "data");

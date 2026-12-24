@@ -69,6 +69,7 @@ html[data-theme="dark"] { background: #05080d; }
   .holo::after { bottom: -1px; right: -1px; border-width: 0 1.5px 1.5px 0; }
   .rail::-webkit-scrollbar { width: 6px; } .rail { scrollbar-width: thin; scrollbar-color: #1d3b52 transparent; }
 }
+.tour-on { outline: 3px solid var(--color-blue); outline-offset: 5px; }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
 @keyframes unfold { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes news { from { opacity: 0; transform: translateX(16px); background: #00c8ff33; } }
