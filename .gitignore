@@ -7,5 +7,6 @@ node_modules/
 .DS_Store
 supabase/.temp/
 supabase/.branches/
+dist/
 web/nexo/
 web/revenueos/

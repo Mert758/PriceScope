@@ -293,3 +293,16 @@ Yayın sırası: `supabase db push`, sonra `supabase functions deploy billing ch
 ## 21. Demo sürümü
 
 `demo/build.sh KLASÖR` komutu, `web/` klasöründen örnek verili bir demo üretir. Sunucuya bağlanmaz, ücret almaz, gerçek veri içermez.
+
+## 23. Kendi alan adı: pricescope.com.tr
+
+Site, alan adı için `deploy/build-site.sh` ile derlenir (GitHub Pages ticari siteler için uygun değildir).
+
+1. Alan adını `.tr` kayıt kuruluşlarından birinden alın.
+2. https://dash.cloudflare.com → **Add a site** → `pricescope.com.tr`. Verilen iki ad sunucusunu (nameserver) alan adını aldığınız firmanın paneline yazın.
+3. Cloudflare → **Workers & Pages → Pages → Connect to Git** → `PriceScope` deposu, dal `main`. Build command: `bash deploy/build-site.sh dist`, output: `dist`.
+4. Aynı projede **Custom domains** → `pricescope.com.tr` ve `www.pricescope.com.tr`.
+5. Supabase → Authentication → URL Configuration: Site URL ve Redirect URLs = `https://pricescope.com.tr`.
+6. https://search.google.com/search-console → **Alan** türünde `pricescope.com.tr` ekleyip DNS ile doğrulayın, **Site haritaları** bölümüne `https://pricescope.com.tr/sitemap.xml` yazın.
+7. `web/privacy.html` ve `web/terms.html` içindeki köşeli parantezli alanları doldurun.
+8. Yeni adres açıldıktan sonra eski GitHub adresini yenisine yönlendirin.
