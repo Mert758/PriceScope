@@ -2,6 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useParams } from "react-router";
 import { DepartmentAccounts, VoiceStudio } from "@/components/connections";
+import { SocialAccounts, SocialComposer, SocialPosts, SocialProvider } from "@/components/social";
 import { Badge, ButtonLink, PageHead, Panel } from "@/components/ui";
 import { useWorkspace } from "@/lib/workspace";
 import { useCommander } from "@/nexus/commander";
@@ -27,6 +28,7 @@ export default function Department() {
             {d.intents.length > 0 && <ul className="mt-3 flex flex-wrap gap-2">{d.intents.map((k) => <li key={k}><button type="button" className="nx-chip" disabled={busy} onClick={() => void ask(t(`ai.q.${k}`), { dept: d.id })}>{t(`ai.q.${k}`)}</button></li>)}</ul>}
             {run && run.opened === undefined && run.depts.some((x) => x.id === d.id) && <div className="mt-5 border-t border-line pt-4"><p className="mb-3 font-medium">{run.question}</p><Execution run={run} /></div>}
           </Panel>
+          {d.id === "social" && <SocialProvider><SocialAccounts /><SocialComposer /><SocialPosts /></SocialProvider>}
           <VoiceStudio dept={d.id} />
           <Panel title={`${t("nx.pending")} (${findings.length})`}>{findings.length ? <ul className="divide-y divide-line">{findings.map((x) => <DecisionRow key={x.id} rec={x} />)}</ul> : <p className="text-sm text-muted">{t("nx.nothingWaiting")}</p>}</Panel>
           <div className="grid gap-5 lg:grid-cols-2">

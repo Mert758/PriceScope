@@ -460,6 +460,7 @@
     "ai-analyst": { "verify_jwt": true, "import_map": "./functions/deno.json" },
     "billing": { "verify_jwt": true, "import_map": "./functions/deno.json" },
     "connections": { "verify_jwt": true, "import_map": "./functions/deno.json" },
+    "social": { "verify_jwt": true, "import_map": "./functions/deno.json" },
     "admin": { "verify_jwt": true, "import_map": "./functions/deno.json" },
     // Shopify signs its requests.
     "shopify-webhook": { "verify_jwt": false, "import_map": "./functions/deno.json" },

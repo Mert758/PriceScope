@@ -10,7 +10,7 @@ const LANG: Record<string, string> = { en: "English", tr: "Turkish", de: "German
 const UUID = /^[0-9a-f-]{36}$/i;
 
 /** A connected department may also write texts for the business, such as ads or replies to customers. */
-const DEPARTMENTS: Record<string, string> = { ceo: "CEO assistant", finance: "finance", marketing: "marketing", sales: "sales", hr: "human resources", legal: "legal", research: "research", operations: "operations", support: "customer support", product: "product development", it: "IT", security: "security", data: "data analytics", strategy: "strategy", procurement: "procurement", logistics: "logistics", quality: "quality assurance", pr: "public relations", bi: "business intelligence", pm: "project management" };
+const DEPARTMENTS: Record<string, string> = { ceo: "CEO assistant", finance: "finance", marketing: "marketing", sales: "sales", hr: "human resources", legal: "legal", research: "research", operations: "operations", support: "customer support", product: "product development", it: "IT", security: "security", data: "data analytics", strategy: "strategy", procurement: "procurement", logistics: "logistics", quality: "quality assurance", pr: "public relations", social: "social media", bi: "business intelligence", pm: "project management" };
 const role = (d: string) => `
 
 Your department

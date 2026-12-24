@@ -44,11 +44,11 @@ serveUser("admin", async (body, user) => {
     }
     for (const { business_id } of owned) {
       // Files are not covered by the database's cascade.
-      for (;;) {
-        const { data: files, error } = await service.storage.from("receipts").list(business_id, { limit: 100 });
+      for (const bucket of ["receipts", "social"]) for (;;) {
+        const { data: files, error } = await service.storage.from(bucket).list(business_id, { limit: 100 });
         if (error) throw error;
         if (!files.length) break;
-        const gone = await service.storage.from("receipts").remove(files.map((f) => `${business_id}/${f.name}`));
+        const gone = await service.storage.from(bucket).remove(files.map((f) => `${business_id}/${f.name}`));
         if (gone.error || !gone.data.length) throw gone.error ?? new Error("receipts could not be removed");
       }
       const { error } = await service.from("businesses").delete().eq("id", business_id);
