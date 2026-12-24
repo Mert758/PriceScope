@@ -1,7 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
+import { key, url } from "./configured.ts";
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined, key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-export const configured = !!url && !!key;
 export const supabase = createClient(url || "http://missing.invalid", key || "missing", { auth: { flowType: "pkce" } });
 
 type Fn = "orchestrator" | "knowledge" | "ai";

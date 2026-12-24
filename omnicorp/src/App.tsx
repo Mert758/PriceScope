@@ -7,27 +7,27 @@ import { AppProvider, useApp, useRows } from "./lib/app.tsx";
 import { ThemeButton, useTheme } from "./lib/theme.tsx";
 import { NexusHome } from "./nexus/Home.tsx";
 import { NexusShell } from "./nexus/Shell.tsx";
-import { configured, get, supabase } from "./lib/supabase.ts";
+import { get, supabase } from "./lib/supabase.ts";
 import type { AiConfigRow, CompanyRow, Config, Role } from "./lib/types.ts";
 import { Auth, NewPassword } from "./pages/Auth.tsx";
 import { CommandCenter, CommandDetail } from "./pages/Commands.tsx";
 import { Onboarding } from "./pages/Onboarding.tsx";
 import { Overview } from "./pages/Overview.tsx";
 const Departments = lazy(() => import("./pages/Departments.tsx")), Department = lazy(() => import("./pages/Department.tsx")), Tasks = lazy(() => import("./pages/Tasks.tsx")), Projects = lazy(() => import("./pages/Projects.tsx"));
+const Site = lazy(() => import("./office/Site.tsx")), OfficePage = lazy(() => import("./nexus/OfficePage.tsx"));
 const CompanyMap = lazy(() => import("./nexus/CompanyMap.tsx")), DecisionCenter = lazy(() => import("./nexus/DecisionCenter.tsx")), Intelligence = lazy(() => import("./nexus/Intelligence.tsx")), Assistant = lazy(() => import("./nexus/Assistant.tsx"));
 const Knowledge = lazy(() => import("./pages/Knowledge.tsx")), Reports = lazy(() => import("./pages/Reports.tsx")), ReportPage = lazy(() => import("./pages/ReportPage.tsx")), Approvals = lazy(() => import("./pages/Approvals.tsx"));
 const Activity = lazy(() => import("./pages/Activity.tsx")), AiSettings = lazy(() => import("./pages/AiSettings.tsx")), CompanySettings = lazy(() => import("./pages/CompanySettings.tsx"));
 
 export function Root() {
-  const [session, setSession] = useState<Session | null | undefined>(undefined), [recovery, setRecovery] = useState(false), q = useQueryClient();
+  const path = useLocation().pathname, [session, setSession] = useState<Session | null | undefined>(undefined), [recovery, setRecovery] = useState(false), q = useQueryClient();
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((e, s) => { setSession(s); if (e === "PASSWORD_RECOVERY") setRecovery(true); if (e === "SIGNED_OUT") q.clear(); });
     return () => data.subscription.unsubscribe();
   }, [q]);
-  if (!configured) return <div className="mx-auto max-w-xl p-10"><h1 className="text-xl font-semibold">Connect the database first</h1><p className="mt-2">Copy <code>.env.example</code> to <code>.env.local</code>, fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, then start the app again. The steps are in README.md.</p></div>;
   if (session === undefined) return <div className="p-10"><Loading what="your account" /></div>;
-  if (!session) return <Auth />;
+  if (!session) return path === "/login" || recovery ? <Auth /> : <Suspense fallback={null}><Site /></Suspense>;
   if (recovery) return <NewPassword done={() => setRecovery(false)} />;
   return <Companies session={session} />;
 }
@@ -48,7 +48,7 @@ function Companies({ session }: { session: Session }) {
   if (!current || location.pathname === "/new-company") return <Onboarding hasCompany={!!current} onOpen={async (c) => { open(c); await q.refetch(); }} />;
   if (!value) return <div className="p-10"><Loading what="the company" /></div>;
   return <AppProvider value={value} key={id}><Routes><Route element={dark ? <NexusShell /> : <Shell />}>
-    <Route index element={dark ? <NexusHome /> : <Overview />} /><Route path="assistant" element={dark ? <Assistant /> : <Navigate to="/command" replace />} /><Route path="analytics" element={dark ? <Intelligence /> : <Navigate to="/" replace />} /><Route path="command" element={<CommandCenter />} /><Route path="commands/:id" element={<CommandDetail />} /><Route path="departments" element={dark ? <CompanyMap /> : <Departments />} /><Route path="departments/:slug" element={<Department />} />
+    <Route index element={dark ? <NexusHome /> : <Overview />} /><Route path="assistant" element={dark ? <Assistant /> : <Navigate to="/command" replace />} /><Route path="office" element={dark ? <OfficePage /> : <Navigate to="/departments" replace />} /><Route path="analytics" element={dark ? <Intelligence /> : <Navigate to="/" replace />} /><Route path="command" element={<CommandCenter />} /><Route path="commands/:id" element={<CommandDetail />} /><Route path="departments" element={dark ? <CompanyMap /> : <Departments />} /><Route path="departments/:slug" element={<Department />} />
     <Route path="tasks" element={<Tasks />} /><Route path="tasks/:id" element={<Tasks />} /><Route path="projects" element={<Projects />} /><Route path="projects/:id" element={<Projects />} /><Route path="knowledge" element={<Knowledge />} /><Route path="reports" element={<Reports />} /><Route path="reports/:id" element={<ReportPage />} />
     <Route path="approvals" element={dark ? <DecisionCenter /> : <Approvals />} /><Route path="activity" element={<Activity />} /><Route path="ai" element={<AiSettings />} /><Route path="settings" element={<CompanySettings />} /><Route path="*" element={<Navigate to="/" replace />} />
   </Route></Routes></AppProvider>;

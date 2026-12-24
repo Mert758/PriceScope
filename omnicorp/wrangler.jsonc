@@ -1,0 +1,6 @@
+{
+  // Public website on Cloudflare Pages: npm run build:site && npx wrangler pages deploy
+  "name": "nexus-omnicorp",
+  "compatibility_date": "2026-12-01",
+  "pages_build_output_dir": "dist-site"
+}

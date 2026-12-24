@@ -11,7 +11,7 @@ const I: Record<string, string> = {
 };
 const Icon = ({ n }: { n: string }) => <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={I[n]} /></svg>;
 const MAIN: [string, string, string][] = [["/", "Command Center", "core"], ["/departments", "Departments", "map"], ["/projects", "Projects", "project"], ["/departments/finance", "Finance", "finance"], ["/analytics", "Analytics", "analytics"], ["/assistant", "AI Assistant", "assistant"], ["/approvals", "Decision Center", "decision"], ["/settings", "Settings", "settings"]];
-const MORE: [string, string][] = [["/tasks", "Tasks"], ["/reports", "Reports"], ["/knowledge", "Company knowledge"], ["/activity", "Activity log"], ["/ai", "AI model"]];
+const MORE: [string, string][] = [["/office", "Office floor"], ["/tasks", "Tasks"], ["/reports", "Reports"], ["/knowledge", "Company knowledge"], ["/activity", "Activity log"], ["/ai", "AI model"]];
 
 function useClock(tz: string) { const [now, set] = useState(() => new Date()); useEffect(() => { const t = setInterval(() => set(new Date()), 1000); return () => clearInterval(t); }, []); const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { ...o, timeZone: tz }).format(now); return [f({ hour: "2-digit", minute: "2-digit", second: "2-digit" }), f({ weekday: "short", day: "numeric", month: "short" })]; }
 const Clock = ({ tz }: { tz: string }) => { const [t, d] = useClock(tz); return <p className="hidden text-right leading-tight sm:block"><time className="font-medium [font-variant-numeric:tabular-nums]">{t}</time><span className="block text-xs text-soft">{d}</span></p>; };
