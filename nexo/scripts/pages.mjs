@@ -55,6 +55,8 @@ for (const r of quiet) page(r, { title: "NEXO" });
 
 const listed = [...LANGS.map(home), "demo/", "contact/", "privacy/", "terms/"], day = new Date().toISOString().slice(0, 10);
 writeFileSync(`${out}sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${listed.map((p) => `  <url><loc>${SITE}${p}</loc><lastmod>${day}</lastmod></url>`).join("\n")}\n</urlset>\n`);
+// Proves to IndexNow (Bing, Yandex and others) that a notice about new pages comes from this site. Not a secret.
+writeFileSync(`${out}c4b1e0f27a5d4f6e9b38d2a7f0613c85.txt`, "c4b1e0f27a5d4f6e9b38d2a7f0613c85");
 writeFileSync(`${out}robots.txt`, `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);
 if (!root) {
   // The app was briefly published under its first name. Old links lead to the new address.

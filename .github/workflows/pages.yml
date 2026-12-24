@@ -34,3 +34,16 @@ jobs:
           path: web
       - id: deployment
         uses: actions/deploy-pages@v4
+      # Tells Bing, Yandex and the other IndexNow search engines about the pages. Google reads the sitemap instead.
+      - name: Notify search engines
+        continue-on-error: true
+        working-directory: web/nexo
+        run: |
+          python3 - <<'PY'
+          import json, re, urllib.request
+          urls = re.findall(r"<loc>(.*?)</loc>", open("sitemap.xml").read())
+          key = "c4b1e0f27a5d4f6e9b38d2a7f0613c85"
+          body = {"host": urls[0].split("/")[2], "key": key, "keyLocation": urls[0] + key + ".txt", "urlList": urls}
+          r = urllib.request.Request("https://api.indexnow.org/indexnow", json.dumps(body).encode(), {"Content-Type": "application/json; charset=utf-8"})
+          print("IndexNow", urllib.request.urlopen(r, timeout=30).status, len(urls), "pages")
+          PY

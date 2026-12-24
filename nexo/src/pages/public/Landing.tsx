@@ -20,7 +20,8 @@ const ASK: Intent[] = ["profit_change", "top_products", "forecast", "customers",
 
 export default function Landing() {
   const { t } = useTranslation(), fmt = useFormat("USD"), dark = useDark(), plans = usePlans(), { hash } = useLocation(), [ask, setAsk] = useState<Intent>("profit_change");
-  useEffect(() => { document.title = `NEXO: ${t("land.headline")}`; if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]);
+  useEffect(() => { document.title = `NEXO: ${t("land.headline")}`; }, [t]);
+  useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]);
   // Nothing on this page is a mock-up: the figures are calculated from the demo business as the page opens.
   const d = useMemo(() => {
     const today = localToday(), l = new Ledger(buildDemo(today)), r = presetRange("30d", today), prev = previousRange(r);
