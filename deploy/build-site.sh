@@ -1,11 +1,13 @@
 #!/bin/bash
 # Builds the website for its own domain (for example on Cloudflare Pages):
 #   build command: bash deploy/build-site.sh dist      output folder: dist
-# DOMAIN (default pricescope.com.tr) goes into the canonical address, share image, robots.txt and sitemap.
+# DOMAIN (default: the free pages.dev address; set it when an own domain is connected) goes into the canonical address, share image, robots.txt and sitemap.
 # GOOGLE_VERIFICATION (optional): the code from Google Search Console, if you verify with an HTML tag.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-OUT=${1:-dist}; DOMAIN=${DOMAIN:-pricescope.com.tr}; OLD="https://mert758.github.io/PriceScope"
+OUT=${1:-dist}; OLD="https://mert758.github.io/PriceScope"
+# On Cloudflare Pages the project's own free address is used (CF_PAGES_URL is https://<build>.<project>.pages.dev).
+if [ -z "${DOMAIN:-}" ]; then DOMAIN=pricescope.pages.dev; [[ "${CF_PAGES_URL:-}" =~ ^https://[a-z0-9-]+\.([a-z0-9-]+\.pages\.dev)/?$ ]] && DOMAIN=${BASH_REMATCH[1]}; fi
 rm -rf "$OUT"; cp -r web "$OUT"; rm -f "$OUT/netlify.toml" "$OUT/vercel.json" "$OUT/.nojekyll"
 sed -i "s#$OLD#https://$DOMAIN#g" "$OUT/index.html" "$OUT/robots.txt" "$OUT/sitemap.xml"
 sed -i "s#<lastmod>[^<]*</lastmod>#<lastmod>$(date -u +%F)</lastmod>#" "$OUT/sitemap.xml"
