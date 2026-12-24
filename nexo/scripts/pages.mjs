@@ -1,13 +1,12 @@
 // Writes one HTML file per address, so that every page can be opened, reloaded and shared on a host that only serves files,
 // and gives search engines what they read: title, description, languages, sitemap.
-//   node scripts/pages.mjs         -> ../web/nexo, for GitHub Pages
-//   node scripts/pages.mjs --root  -> dist, for a host with its own domain
+// Works on dist, after "vite build". Afterwards it leaves small pages under the first addresses that lead to the new one.
 // The public address comes from VITE_SITE_URL in .env.production. It is the only thing to change for another domain.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
-const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url)), root = process.argv.includes("--root"), out = at(root ? "dist/" : "../web/nexo/");
+const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url)), out = at("dist/");
 // Cloudflare Pages names the single build, https://1a2b3c.project.pages.dev; without the first part it is the address of the site.
 const pagesDev = process.env.CF_PAGES_URL?.replace(/^https:\/\/[^.]+\.(?=[^.]+\.pages\.dev)/, "https://");
 const SITE = (process.env.VITE_SITE_URL ?? pagesDev ?? /^VITE_SITE_URL=(\S+)/m.exec(readFileSync(at(".env.production"), "utf8"))[1]).replace(/\/?$/, "/");
@@ -21,11 +20,6 @@ const departments = [...source.matchAll(/^ {2}\{ id: "(\w+)"/gm)].map((m) => `de
 if (departments.length !== 21) throw new Error(`expected 21 departments, found ${departments.length}`);
 const pages = ["", "overview", "analyst", "recommendations", "financials", "products", "customers", "cashflow", "reports", "sales", "expenses", "import", "projects", "departments", ...departments, "help", "settings", ...["profile", "business", "team", "billing", "ai", "social", "data"].map((x) => `settings/${x}`)];
 
-if (!root) {
-  rmSync(out, { recursive: true, force: true });
-  cpSync(at("dist"), out, { recursive: true });
-  for (const f of ["_headers", "_redirects"]) rmSync(`${out}${f}`, { force: true });
-}
 const html = readFileSync(at("dist/index.html"), "utf8").replace(/\s*<meta name="description"[^>]*>/, "").replace(/<!-- seo -->[\s\S]*?<!-- \/seo -->/, ""), esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 /** `listed`: may appear in search results. `body`: what is there before the app has started, also for readers without scripts. */
 function page(path, { title, description = "", lang = "en", listed = false, body = "", more = "", canonical = path }) {
@@ -60,10 +54,11 @@ writeFileSync(`${out}sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<url
 // Proves to IndexNow (Bing, Yandex and others) that a notice about new pages comes from this site. Not a secret.
 writeFileSync(`${out}c4b1e0f27a5d4f6e9b38d2a7f0613c85.txt`, "c4b1e0f27a5d4f6e9b38d2a7f0613c85");
 writeFileSync(`${out}robots.txt`, `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);
-if (!root) {
-  // The app was briefly published under its first name. Old links lead to the new address.
-  const old = at("../web/revenueos/");
-  rmSync(old, { recursive: true, force: true }); mkdirSync(old, { recursive: true });
-  writeFileSync(`${old}index.html`, `<!doctype html><meta charset="utf-8"><title>NEXO</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=../nexo/"><a href="../nexo/">NEXO</a>\n`);
+// First addresses on GitHub Pages. The rest of the address is kept, so that links into the app still arrive.
+for (const old of ["nexo", "revenueos"]) {
+  const dir = at(`../web/${old}/`);
+  rmSync(dir, { recursive: true, force: true });
+  const go = (path) => `<!doctype html><html lang="en"><meta charset="utf-8"><title>NEXO</title><link rel="canonical" href="${SITE}${path}"><meta name="robots" content="noindex"><script>location.replace(${JSON.stringify(SITE)}+location.pathname.split("/${old}/")[1]+location.search+location.hash)</script><meta http-equiv="refresh" content="1;url=${SITE}${path}"><a href="${SITE}${path}">NEXO</a></html>\n`;
+  for (const p of old === "nexo" ? [...listed, "en/", ...quiet.map((q) => `${q}/`)] : [""]) { mkdirSync(`${dir}${p}`, { recursive: true }); writeFileSync(`${dir}${p}index.html`, go(p)); }
 }
 console.log(`${quiet.length + 10} pages for ${SITE}`);
