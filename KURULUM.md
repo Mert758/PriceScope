@@ -294,7 +294,9 @@ Yayın sırası: `supabase db push`, sonra `supabase functions deploy billing ch
 
 `demo/build.sh KLASÖR` komutu, `web/` klasöründen örnek verili bir demo üretir. Sunucuya bağlanmaz, ücret almaz, gerçek veri içermez.
 
-## 23. Kendi alan adı: pricescope.com.tr
+## 23. Cloudflare Pages ve kendi alan adı
+
+Ücretsiz adres: `pricescope.pages.dev`. Kendi alan adı bağlanınca Cloudflare projesinde `DOMAIN=pricescope.com.tr` ortam değişkeni eklenir.
 
 Site, alan adı için `deploy/build-site.sh` ile derlenir (GitHub Pages ticari siteler için uygun değildir).
 
