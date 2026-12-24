@@ -1,8 +1,12 @@
 node_modules/
 .env
 .env.*
+!nexo/.env.example
+!nexo/.env.production
 *.log
 .DS_Store
 supabase/.temp/
 supabase/.branches/
 dist/
+web/nexo/
+web/revenueos/

@@ -1,0 +1,25 @@
+# Checks NEXO when its files change. Publishes nothing.
+name: NEXO checks
+on:
+  push:
+    paths: ["nexo/**", ".github/workflows/nexo.yml"]
+  pull_request:
+    paths: ["nexo/**"]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nexo
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: nexo/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
