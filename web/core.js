@@ -104,7 +104,7 @@ window.PS = window.PS || {};
   /* offer the browser's password manager to save the sign-in, so it fills it in next time (only with "remember me") */
   PS.saveCred = (id, password, rem) => { if (!rem || !id || !password) return;
     try{ if (window.PasswordCredential && navigator.credentials?.store) navigator.credentials.store(new PasswordCredential({ id, password, name: id })).catch(() => {}); }catch{} };
-  PS.DEFAULT_CONTACT = { email: 'info@pricescope.app', phone: '+90 212 000 00 00', whatsapp: '', address: 'İstanbul, Türkiye', hours: '', instagram: '', linkedin: '', x: '' };
+  PS.DEFAULT_CONTACT = { email: '', phone: '', whatsapp: '', address: '', hours: '', instagram: '', linkedin: '', x: '' };
   /* yearly price of a plan, and its saving in % against 12 monthly payments */
   PS.yearPrice = p => p.yearly ?? p.monthly * 12;
   PS.savePct = p => p.monthly ? Math.round((1 - PS.yearPrice(p) / (p.monthly * 12)) * 100) : 0;

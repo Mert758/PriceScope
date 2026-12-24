@@ -495,7 +495,7 @@
           <div id="coSum"></div>
           ${stNew || stApp || PS.shopifyOn(pay) ? '' : `<label for="coCode">${t('x.code')} <span class="mut" style="font-weight:400">(${t('co.optional')})</span></label><div class="row" style="flex-wrap:nowrap;gap:8px"><input id="coCode" name="code" maxlength="30" autocomplete="off" style="text-transform:uppercase"><button class="btn sm" type="button" id="coApply">${t('bill.apply')}</button></div><div class="tiny" id="coCodeMsg" role="status"></div>`}
           ${methodPick(pay, curMethod(pay))}
-          <div class="notice ${live ? '' : 'w'} small">${PS.shopifyOn(pay) ? t('s.coNote') : live ? t('co.payLive') : t('co.payTest')}</div>
+          <div class="notice ${live ? '' : 'w'} small">${PS.shopifyOn(pay) ? t('s.coNote') : !live ? t('co.payTest') : PS.paddleActive(pay) ? t('co.payLive') : t('s.coTrial')}</div>
           <button class="btn p" style="width:100%" type="submit" id="coPay">${live ? (usedTrial ? t('co.payNow') : t('co.pay')) : t('co.toPay')} →</button>
           <div class="err" id="coErr" role="alert"></div>
           <p class="tiny mut" style="margin:6px 0 0">${t('co.terms')}</p>

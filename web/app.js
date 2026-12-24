@@ -432,7 +432,7 @@ Goal / notes: ${f.goal || '-'}`;
         <label for="cpPlan">${t('co.plan')}</label><select id="cpPlan" name="plan">${pr.plans.map(x => `<option value="${x.id}" ${x.id === planOf().id ? 'selected' : ''}>${t('plan.' + x.id)} — ${PS.shop.planText(x) || `${PS.money(x.monthly, pr.currency)} ${t('plan.perMonth')} / ${PS.money(PS.yearPrice(x), pr.currency)} ${t('plan.perYear')}`}</option>`).join('')}</select>
         <label for="cpCycle">${t('cycle')}</label><select id="cpCycle" name="cycle"><option value="monthly" ${acc.cycle === 'monthly' ? 'selected' : ''}>${t('cycle.monthly')}</option>${PS.shop.monthlyOnly() ? '' : `<option value="yearly" ${acc.cycle === 'yearly' ? 'selected' : ''}>${t('cycle.yearlySave', {n: PS.maxSave(pr)})}</option>`}</select>
         <button class="btn p" type="submit" style="margin-top:12px">${t('bill.apply')}</button>
-        <p class="tiny mut" style="margin:8px 0 0">${PS.shopifyOn(PS.payCfg) ? t('s.coNote') : PS.api.live ? t('bill.liveNote') : t('co.payTest')}</p>
+        <p class="tiny mut" style="margin:8px 0 0">${PS.shopifyOn(PS.payCfg) ? t('s.coNote') : PS.api.live ? (PS.paddleActive(PS.payCfg) || acc.stripe ? t('bill.liveNote') : '') : t('co.payTest')}</p>
         ${acc.stripe ? `<button class="btn sm" type="button" id="portal" style="margin-top:8px">${t('bill.portal')}</button>` : ''}
       </form>`}
       ${can('ai') ? `<div class="card">${PS.geminiKey() ? `<h3 style="margin-top:0">${t('gm.h')}</h3><p class="small">✓ ${t('gm.connected', {m: esc(PS.geminiModel())})}</p><p class="tiny mut">${t('gm.safe')}</p><div class="row" style="gap:8px"><button class="btn sm" data-gmchange>${t('gm.change')}</button><button class="btn sm" data-gmdel2>${t('gm.del')}</button></div>` : gmSetup()}</div>` : ''}
