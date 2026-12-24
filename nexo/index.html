@@ -2,12 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>NEXO: understand your business, increase your profit</title>
     <meta name="description" content="Your AI-powered business analyst. See what your profit is made of, which products carry it, and how your cash develops over the next 90 days." />
     <meta name="theme-color" content="#101828" />
     <link rel="icon" href="%BASE_URL%logo.svg" type="image/svg+xml" />
     <script>
+      // Only the installed phone app draws behind the notch and leaves room for it itself; a browser keeps the page clear of it.
+      if (location.protocol === "capacitor:" || (location.protocol === "https:" && location.hostname === "localhost")) document.querySelector("meta[name=viewport]").content += ", viewport-fit=cover";
       // Before the first paint, so that dark mode never flashes white.
       try {
         const t = localStorage.getItem("nexo.theme");
