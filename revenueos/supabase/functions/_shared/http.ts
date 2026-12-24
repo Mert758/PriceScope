@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 const env = (k: string) => Deno.env.get(k) ?? "";
 export const SITE_URL = env("SITE_URL").replace(/\/$/, "");
 
-const cors = {
+export const cors = {
   "Access-Control-Allow-Origin": SITE_URL ? new URL(SITE_URL).origin : "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",

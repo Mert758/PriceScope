@@ -15,7 +15,7 @@ export default function Recommendations() {
   useEffect(() => { if (target) document.getElementById(target)?.scrollIntoView({ block: "center" }); }, [target]);
   return (
     <>
-      <PageHead title={t("rec.title")} sub={t("rec.intro")}><Tabs label={t("cust.status")} value={tab} onChange={setTab} options={[["open", `${t("rec.openTab")} (${count("open")})`], ["done", `${t("rec.doneTab")} (${count("done")})`], ["dismissed", `${t("rec.dismissedTab")} (${count("dismissed")})`]]} /></PageHead>
+      <PageHead title={t("rec.title")} sub={t("rec.intro")}><Tabs label={t("cust.status")} value={tab} onChange={setTab} options={[["open", `${t("rec.openTab")} (${count("open")})`], ["approved", `${t("nx.dec.approved")} (${count("approved")})`], ["done", `${t("rec.doneTab")} (${count("done")})`], ["dismissed", `${t("rec.dismissedTab")} (${count("dismissed")})`]]} /></PageHead>
       {list.length ? <ul className="space-y-3">{list.map((r, i) => (
         <li key={r.id} id={r.id}><RecCard rec={r} fmt={fmt} open={target ? r.id === target : i === 0} actions={<>
           {canEdit && (tab === "open" ? <><Button size="sm" kind="secondary" onClick={() => void attempt(() => decide(r, "done"))}>{t("rec.done")}</Button><Button size="sm" kind="ghost" onClick={() => void attempt(() => decide(r, "dismissed"))}>{t("rec.dismiss")}</Button></> : <Button size="sm" kind="secondary" onClick={() => void attempt(() => decide(r, null))}>{t("rec.restore")}</Button>)}

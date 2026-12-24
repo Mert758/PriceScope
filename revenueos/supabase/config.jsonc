@@ -459,6 +459,8 @@
   "functions": {
     "ai-analyst": { "verify_jwt": true, "import_map": "./functions/deno.json" },
     "billing": { "verify_jwt": true, "import_map": "./functions/deno.json" },
+    // Public by nature; limited per internet address.
+    "signup": { "verify_jwt": false, "import_map": "./functions/deno.json" },
     // Stripe signs its requests instead of sending a user token.
     "stripe-webhook": { "verify_jwt": false, "import_map": "./functions/deno.json" }
   },

@@ -1,0 +1,3 @@
+import { BadgeCheck, Banknote, Boxes, BrainCircuit, BriefcaseBusiness, ChartNoAxesCombined, ClipboardList, Compass, Cpu, Database, HeartHandshake, Megaphone, Microscope, Package, Radio, Scale, ShieldCheck, ShoppingCart, Truck, Users, type LucideIcon } from "lucide-react";
+import type { DeptId } from "./departments";
+export const DEPT_ICON: Record<DeptId, LucideIcon> = { ceo: BrainCircuit, finance: Banknote, marketing: Megaphone, sales: ShoppingCart, hr: Users, legal: Scale, research: Microscope, operations: BriefcaseBusiness, support: HeartHandshake, product: Boxes, it: Cpu, security: ShieldCheck, data: Database, strategy: Compass, procurement: Package, logistics: Truck, quality: BadgeCheck, pr: Radio, bi: ChartNoAxesCombined, pm: ClipboardList };

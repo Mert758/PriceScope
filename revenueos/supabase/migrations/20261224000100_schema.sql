@@ -243,12 +243,26 @@ create table public.recommendations (
   business_id uuid not null references public.businesses (id) on delete cascade,
   key text not null check (length(key) <= 200),
   type text not null,
-  status text not null check (status in ('dismissed', 'done')),
+  status text not null check (status in ('approved', 'dismissed', 'done')),
   snapshot jsonb not null,
   decided_by uuid default auth.uid() references public.users (id) on delete set null,
   decided_at timestamptz not null default now(),
   primary key (business_id, key)
 );
+
+-- Work the team decided to do. An approved recommendation becomes a task; nothing is carried out automatically.
+create table public.tasks (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  title text not null check (length(trim(title)) between 1 and 200),
+  department text not null check (department ~ '^[a-z]{2,20}$'),
+  status text not null default 'open' check (status in ('open', 'doing', 'done')),
+  due_on date,
+  source_key text check (length(source_key) <= 200),
+  created_at timestamptz not null default now(),
+  done_at timestamptz
+);
+create index tasks_business on public.tasks (business_id, status);
 
 -- Platform -------------------------------------------------------------------------------------
 create table public.announcements (

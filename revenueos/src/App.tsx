@@ -3,6 +3,10 @@ import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useState, t
 import { useTranslation } from "react-i18next";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router";
 import { AppShell } from "@/components/shell";
+import { CommanderProvider } from "@/nexus/commander";
+import { clearActivity } from "@/nexus/activity";
+import { NexusShell } from "@/nexus/shell";
+import { useDark } from "@/lib/theme";
 import { FormPage, SiteLayout } from "@/components/site";
 import { Button, Empty, FeedbackProvider, Loading, Locked, Panel, Skeleton, useFeedback } from "@/components/ui";
 import { DemoStore } from "@/data/demo-store";
@@ -19,6 +23,7 @@ import { Contact, NotFound, Privacy, Terms } from "@/pages/public/Info";
 const Landing = lazy(() => import("@/pages/public/Landing")), Dashboard = lazy(() => import("@/pages/app/Dashboard")), Analyst = lazy(() => import("@/pages/app/Analyst")), Recommendations = lazy(() => import("@/pages/app/Recommendations"));
 const Financials = lazy(() => import("@/pages/app/Financials")), Products = lazy(() => import("@/pages/app/Products")), Customers = lazy(() => import("@/pages/app/Customers")), CashFlow = lazy(() => import("@/pages/app/CashFlow"));
 const Reports = lazy(() => import("@/pages/app/Reports")), Sales = lazy(() => import("@/pages/app/Sales")), Expenses = lazy(() => import("@/pages/app/Expenses")), Import = lazy(() => import("@/pages/app/Import"));
+const CommandCenter = lazy(() => import("@/pages/nexus/CommandCenter")), Departments = lazy(() => import("@/pages/nexus/Departments")), Department = lazy(() => import("@/pages/nexus/Department")), Decisions = lazy(() => import("@/pages/nexus/Decisions")), Projects = lazy(() => import("@/pages/nexus/Projects"));
 const Settings = lazy(() => import("@/pages/app/Settings")), Help = lazy(() => import("@/pages/app/Help")), Admin = lazy(() => import("@/pages/Admin"));
 const BusinessForm = lazy(() => import("@/pages/app/Settings").then((m) => ({ default: m.BusinessForm })));
 
@@ -37,13 +42,21 @@ export default function App() {
 }
 
 const pages = () => <>
-  <Route index element={<Dashboard />} /><Route path="analyst" element={<Analyst />} /><Route path="recommendations" element={<Recommendations />} /><Route path="financials" element={<Financials />} />
+  <Route index element={<Home />} /><Route path="overview" element={<Dashboard />} /><Route path="departments" element={<Departments />} /><Route path="departments/:id" element={<Department />} /><Route path="projects" element={<Projects />} /><Route path="analyst" element={<Analyst />} /><Route path="recommendations" element={<DecisionPage />} /><Route path="financials" element={<Financials />} />
   <Route element={<Gate name="products" plan="growth" />}><Route path="products" element={<Products />} /></Route>
   <Route element={<Gate name="customers" plan="growth" />}><Route path="customers" element={<Customers />} /></Route>
   <Route element={<Gate name="cashflow" plan="growth" />}><Route path="cashflow" element={<CashFlow />} /></Route>
   <Route element={<Gate name="reports" plan="professional" />}><Route path="reports" element={<Reports />} /></Route>
   <Route path="sales" element={<Sales />} /><Route path="expenses" element={<Expenses />} /><Route path="import" element={<Import />} /><Route path="settings/:tab?" element={<Settings />} /><Route path="help" element={<Help />} /><Route path="*" element={<Navigate to=".." replace />} />
 </>;
+/** Dark mode shows the NEXUS command centre, light mode the classic interface. Same data, same pages behind it. */
+const Home = () => (useDark() ? <CommandCenter /> : <Dashboard />);
+const DecisionPage = () => (useDark() ? <Decisions /> : <Recommendations />);
+function Shell({ switcher }: { switcher?: ReactNode }) {
+  const dark = useDark(), { ds } = useWorkspace();
+  useEffect(() => clearActivity, [ds.business.id]);
+  return <CommanderProvider>{dark ? <NexusShell switcher={switcher} /> : <AppShell switcher={switcher} />}</CommanderProvider>;
+}
 function Gate({ name, plan }: { name: keyof Features; plan: PlanId }) {
   const { t } = useTranslation(), { features } = useWorkspace();
   return features[name] ? <Outlet /> : <Locked feature={t(`nav.${name}`)} plan={t(`plan.${plan}`)} />;
@@ -54,7 +67,7 @@ const Failed = ({ retry }: { retry: () => void }) => { const { t } = useTranslat
 const demoStore = new DemoStore();
 const demoAccess: Access = { role: "owner", active: true, subscription: null, features: { ...DEFAULT_PLANS[2].features } };
 function Demo() {
-  return <WorkspaceProvider store={demoStore} base="/demo" access={demoAccess} loading={<Skeleton />} failed={(r) => <Failed retry={r} />}><PeriodProvider><AppShell /></PeriodProvider></WorkspaceProvider>;
+  return <WorkspaceProvider store={demoStore} base="/demo" access={demoAccess} loading={<Skeleton />} failed={(r) => <Failed retry={r} />}><PeriodProvider><Shell /></PeriodProvider></WorkspaceProvider>;
 }
 
 function Live() {
@@ -74,7 +87,7 @@ function LiveWorkspace() {
   const multi = live.businesses.length > 1 || b.features.multi_business;
   return (
     <WorkspaceProvider key={b.id} store={store} base="/app" access={access} loading={<Skeleton />} failed={(r) => <Failed retry={r} />}><PeriodProvider>
-      <AppShell switcher={multi ? <select className="field text-sm font-medium" aria-label={t("nav.switchBusiness")} value={b.id} onChange={(e) => (e.target.value === "+" ? setAdding(true) : live.choose(e.target.value))}>{live.businesses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}{b.features.multi_business && <option value="+">+ {t("nav.newBusiness")}</option>}</select> : undefined} />
+      <Shell switcher={multi ? <select className="field text-sm font-medium" aria-label={t("nav.switchBusiness")} value={b.id} onChange={(e) => (e.target.value === "+" ? setAdding(true) : live.choose(e.target.value))}>{live.businesses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}{b.features.multi_business && <option value="+">+ {t("nav.newBusiness")}</option>}</select> : undefined} />
     </PeriodProvider></WorkspaceProvider>
   );
 }

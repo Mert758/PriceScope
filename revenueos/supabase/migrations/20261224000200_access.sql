@@ -74,7 +74,7 @@ grant usage, select on all sequences in schema public to service_role;
 
 -- Records: members read, editors write.
 do $$ declare t text; begin
-  foreach t in array array['suppliers', 'products', 'customers', 'sales', 'sale_items', 'expenses', 'invoices', 'cash_transactions'] loop
+  foreach t in array array['suppliers', 'products', 'customers', 'sales', 'sale_items', 'expenses', 'invoices', 'cash_transactions', 'tasks'] loop
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
     execute format('create policy read on public.%I for select to authenticated using (business_id in (select private.my_businesses()))', t);
     execute format('create policy add on public.%I for insert to authenticated with check (business_id in (select private.editable()))', t);

@@ -56,13 +56,13 @@ export function AppShell({ switcher }: { switcher?: ReactNode }) {
             <button type="button" className="underline underline-offset-2" onClick={() => void attempt(w.resetDemo!, t("set.demoResetDone"))}>{t("demo.reset")}</button><NavLink to="/signup" className="font-medium underline underline-offset-2">{t("demo.start")}</NavLink>
           </div>
         )}
-        <main id="main" className="mx-auto max-w-[1280px] px-4 py-6 lg:px-8"><Status /><Suspense fallback={<Loading />}><Outlet /></Suspense></main>
+        <main id="main" className="mx-auto max-w-[1280px] px-4 py-6 lg:px-8"><StatusNotices /><Suspense fallback={<Loading />}><Outlet /></Suspense></main>
       </div>
     </div>
   );
 }
 
-function Status() {
+export function StatusNotices() {
   const { t, i18n } = useTranslation(), w = useWorkspace();
   const [news, setNews] = useState<{ id: string; title: string; body: string; level: string }[]>([]);
   const [hidden, hide] = useState<string[]>(() => JSON.parse(localStorage.getItem("revenueos.news") ?? "[]"));

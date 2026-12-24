@@ -1,13 +1,13 @@
 import { isISODate, localToday, type Dataset, type ISODate, type Sale } from "@engine";
 import { buildDemo } from "./demo";
-import type { ChatMessage, Conversation, Decision, ImportBatch, ImportKind, ImportRows, ImportSource, Store, Table, Tables } from "./store";
+import type { ChatMessage, Conversation, Decision, ImportBatch, ImportKind, ImportRows, ImportSource, Store, Table, Tables, Task } from "./store";
 import { StoreError } from "./store";
 
 interface State {
   v: number; day: ISODate; changed: boolean; ds: Dataset; imports: (ImportBatch & { ids: string[] })[];
-  decisions: Record<string, Decision>; chats: (Conversation & { messages: ChatMessage[] })[];
+  decisions: Record<string, Decision>; tasks: Task[]; chats: (Conversation & { messages: ChatMessage[] })[];
 }
-const VERSION = 1;
+const VERSION = 2;
 
 // The demo lives in this browser only, in IndexedDB because it is larger than localStorage allows.
 function idb<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
@@ -28,7 +28,7 @@ const id = () => crypto.randomUUID();
 
 export class DemoStore implements Store {
   readonly mode = "demo" as const;
-  private s: State = { v: VERSION, day: localToday(), changed: false, ds: null!, imports: [], decisions: {}, chats: [] };
+  private s: State = { v: VERSION, day: localToday(), changed: false, ds: null!, imports: [], decisions: {}, tasks: [], chats: [] };
   private receipts = new Map<string, string>();
   private opening: Promise<void> | null = null;
 
@@ -54,7 +54,7 @@ export class DemoStore implements Store {
     await idb("readwrite", (s) => s.delete("demo")).catch(() => undefined);
     this.receipts.forEach((u) => URL.revokeObjectURL(u));
     this.receipts.clear();
-    this.s = { v: VERSION, day: localToday(), changed: false, ds: buildDemo(localToday()), imports: [], decisions: {}, chats: [] };
+    this.s = { v: VERSION, day: localToday(), changed: false, ds: buildDemo(localToday()), imports: [], decisions: {}, tasks: [], chats: [] };
     this.opening = Promise.resolve();
   }
 
@@ -127,6 +127,15 @@ export class DemoStore implements Store {
     this.s.decisions = status ? { ...rest, [rec.id]: status } : rest;
     await this.commit();
   }
+
+  async tasks() { await this.open(); return this.s.tasks; }
+  async saveTask(t: Omit<Task, "id" | "created_at"> & { id?: string }) {
+    const old = this.s.tasks.find((x) => x.id === t.id), full: Task = { ...t, id: old?.id ?? id(), created_at: old?.created_at ?? new Date().toISOString() };
+    this.s.tasks = old ? this.s.tasks.map((x) => (x.id === full.id ? full : x)) : [full, ...this.s.tasks];
+    await this.commit();
+    return full;
+  }
+  async removeTask(tid: string) { this.s.tasks = this.s.tasks.filter((t) => t.id !== tid); await this.commit(); }
 
   async conversations() { await this.open(); return [...this.s.chats].sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1)).map(({ messages: _, ...c }) => c); }
   async messages(cid: string) { return this.s.chats.find((c) => c.id === cid)?.messages ?? []; }

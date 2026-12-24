@@ -1,6 +1,6 @@
 import type { Dataset, Sale } from "@engine";
 import { db } from "@/lib/session";
-import { StoreError, type AssistantContent, type ChatMessage, type Decision, type ImportBatch, type ImportKind, type ImportRows, type ImportSource, type Store, type Table, type Tables } from "./store";
+import { StoreError, type AssistantContent, type ChatMessage, type Decision, type ImportBatch, type ImportKind, type ImportRows, type ImportSource, type Store, type Table, type Tables, type Task } from "./store";
 
 const TABLE: Record<Table | "sales", string> = { products: "products", customers: "customers", suppliers: "suppliers", expenses: "expenses", invoices: "invoices", cash: "cash_transactions", sales: "sales" };
 
@@ -53,6 +53,15 @@ export class LiveStore implements Store {
     if (status) ok({ data: true, error: (await q.upsert({ business_id: this.business, key: rec.id, type: rec.type, status, snapshot: rec, decided_at: new Date().toISOString() })).error });
     else ok({ data: true, error: (await q.delete().eq("business_id", this.business).eq("key", rec.id)).error });
   }
+
+  async tasks() { return ok(await db().from("tasks").select("id, title, department, status, due_on, source_key, created_at, done_at").eq("business_id", this.business).order("created_at", { ascending: false }).limit(1000)) as Task[]; }
+  async saveTask({ id, ...t }: Omit<Task, "id" | "created_at"> & { id?: string; created_at?: string }) {
+    const q = db().from("tasks"), cols = "id, title, department, status, due_on, source_key, created_at, done_at";
+    const r = id ? await q.update(t).eq("id", id).eq("business_id", this.business).select(cols).maybeSingle() : await q.insert({ ...t, business_id: this.business }).select(cols).single();
+    if (!r.error && !r.data) throw new StoreError("err.denied");
+    return ok(r) as Task;
+  }
+  async removeTask(id: string) { some(await db().from("tasks").delete().eq("id", id).eq("business_id", this.business).select("id")); }
 
   async conversations() { return ok(await db().from("ai_conversations").select("id, title, updated_at").eq("business_id", this.business).order("updated_at", { ascending: false }).limit(100)); }
   async messages(id: string) {

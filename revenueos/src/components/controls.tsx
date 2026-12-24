@@ -1,8 +1,8 @@
 import { Languages, Moon, Sun } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LANGUAGES, setLanguage, type Lang } from "@/i18n";
 import { db, useSession } from "@/lib/session";
+import { setDark, useDark } from "@/lib/theme";
 import { IconButton } from "./ui";
 
 export function LanguageSelect() {
@@ -18,11 +18,6 @@ export function LanguageSelect() {
   );
 }
 export function ThemeToggle() {
-  const { t } = useTranslation(), [dark, set] = useState(document.documentElement.dataset.theme === "dark");
-  return <IconButton label={t(dark ? "common.light" : "common.dark")} icon={dark ? Sun : Moon} onClick={() => {
-    const next = dark ? "light" : "dark";
-    if (dark) delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = "dark";
-    localStorage.setItem("revenueos.theme", next);
-    set(!dark);
-  }} />;
+  const { t } = useTranslation(), dark = useDark();
+  return <IconButton label={t(dark ? "common.light" : "common.dark")} icon={dark ? Sun : Moon} onClick={() => setDark(!dark)} />;
 }

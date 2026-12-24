@@ -22,7 +22,9 @@ export type AssistantContent = { answer: Answer } | { text: string; tools: ToolU
 export type ChatMessage = { role: "user"; text: string } | { role: "assistant"; content: AssistantContent };
 export interface Conversation { id: string; title: string; updated_at: string }
 
-export type Decision = "dismissed" | "done";
+export type Decision = "approved" | "dismissed" | "done";
+/** Work the team decided to do. Approving a recommendation creates one; the app never carries it out itself. */
+export interface Task { id: string; title: string; department: string; status: "open" | "doing" | "done"; due_on: ISODate | null; source_key: string | null; created_at: string; done_at: string | null }
 export type Role = "owner" | "admin" | "editor" | "viewer";
 export interface Features { ai_questions: number; products: boolean; customers: boolean; cashflow: boolean; forecast_days: number; pdf: boolean; reports: boolean; history_months: number; multi_business: boolean }
 
@@ -39,6 +41,9 @@ export interface Store {
   undoImport(id: string): Promise<void>;
   decisions(): Promise<Record<string, Decision>>;
   decide(rec: { id: string; type: string }, status: Decision | null): Promise<void>;
+  tasks(): Promise<Task[]>;
+  saveTask(t: Omit<Task, "id" | "created_at"> & { id?: string }): Promise<Task>;
+  removeTask(id: string): Promise<void>;
   conversations(): Promise<Conversation[]>;
   messages(id: string): Promise<ChatMessage[]>;
   /** Stores a question with its built-in answer and returns the conversation id. */

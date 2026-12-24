@@ -189,20 +189,29 @@ language sql stable security definer set search_path = '' as $$
   where m.business_id = p_business and p_business in (select private.my_businesses()) order by m.created_at
 $$;
 
-create function public.invite_member(p_business uuid, p_email text, p_role text) returns void
+-- The id is random and works as the secret in the invitation link that the inviter passes on.
+create function public.invite_member(p_business uuid, p_email text, p_role text) returns uuid
 language plpgsql security definer set search_path = '' as $$
+declare i uuid;
 begin
   if p_business not in (select private.managed()) then raise exception 'not_allowed'; end if;
   if private.feature(p_business, 'multi_business') is distinct from 'true' then raise exception 'enterprise_required'; end if;
   perform private.rate_limit('invite:' || auth.uid(), 30, 3600);
   insert into public.invitations (business_id, email, role, invited_by) values (p_business, lower(trim(p_email)), p_role, auth.uid())
-    on conflict (business_id, email) do update set role = excluded.role, created_at = now();
+    on conflict (business_id, email) do update set role = excluded.role, id = gen_random_uuid(), created_at = now() returning id into i;
+  return i;
 end $$;
 
-create function public.my_invitations() returns table (id uuid, business_name text, role text)
+/* Accounts can exist without a checked e-mail address. Those see an invitation only with its link. */
+create function private.address_checked(u auth.users) returns boolean
+language sql immutable set search_path = '' as
+$$ select u.email_confirmed_at is not null and u.raw_app_meta_data ->> 'address_unchecked' is distinct from 'true' $$;
+
+create function public.my_invitations(p_id uuid default null) returns table (id uuid, business_name text, role text)
 language sql stable security definer set search_path = '' as $$
   select i.id, b.name, i.role from public.invitations i join public.businesses b on b.id = i.business_id
-  join auth.users u on u.id = auth.uid() and lower(u.email) = i.email and u.email_confirmed_at is not null
+  join auth.users u on u.id = auth.uid() and lower(u.email) = i.email
+  where private.address_checked(u) or i.id = p_id
 $$;
 
 create function public.answer_invitation(p_id uuid, p_accept boolean) returns uuid
@@ -210,7 +219,7 @@ language plpgsql security definer set search_path = '' as $$
 declare i public.invitations;
 begin
   delete from public.invitations x using auth.users u
-    where x.id = p_id and u.id = auth.uid() and lower(u.email) = x.email and u.email_confirmed_at is not null returning x.* into i;
+    where x.id = p_id and u.id = auth.uid() and lower(u.email) = x.email returning x.* into i;
   if i.id is null then raise exception 'not_found'; end if;
   if p_accept then
     insert into public.memberships (business_id, user_id, role) values (i.business_id, auth.uid(), i.role) on conflict do nothing;
@@ -277,6 +286,10 @@ begin
   perform private.rate_limit('error:' || auth.uid(), 30, 3600);
   insert into public.error_log (source, message, context, user_id) values ('web', left(p_message, 500), jsonb_build_object('path', left(p_path, 200)), auth.uid());
 end $$;
+
+/* Sign-up through the server function: limited per internet address. */
+create function public.signup_allowed(p_address text) returns void
+language plpgsql security definer set search_path = '' as $$ begin perform private.rate_limit('signup:' || left(p_address, 64), 5, 3600); end $$;
 
 /* AI quota: called by the server function only --------------------------------------------------- */
 create function public.ai_begin(p_business uuid, p_user uuid) returns bigint
@@ -404,11 +417,11 @@ revoke all on all functions in schema private from public, anon;
 revoke execute on function private.rate_limit(text, int, int), private.assert_no_paid_subscription(uuid), private.on_auth_user(), private.subscription(uuid) from authenticated;
 grant execute on function
   public.create_business(text, text, text, numeric, date), public.business_dataset(uuid), public.import_records(uuid, text, text, text, jsonb), public.import_rate_limit(uuid), public.save_sale(uuid, jsonb),
-  public.my_workspaces(), public.team(uuid), public.invite_member(uuid, text, text), public.my_invitations(), public.answer_invitation(uuid, boolean), public.delete_business(uuid, text), public.delete_account(),
+  public.my_workspaces(), public.team(uuid), public.invite_member(uuid, text, text), public.my_invitations(uuid), public.answer_invitation(uuid, boolean), public.delete_business(uuid, text), public.delete_account(),
   public.report_issue(uuid, text, text), public.log_client_error(text, text), public.ai_quota(uuid),
   public.admin_overview(), public.admin_accounts(text, int), public.admin_set_subscription(uuid, text, text, timestamptz), public.admin_save_plan(text, int, jsonb, boolean),
   public.admin_inbox(), public.admin_set_issue(uuid, text), public.admin_set_contact(uuid, boolean), public.admin_save_announcement(uuid, text, text, text, boolean), public.admin_delete_announcement(uuid)
   to authenticated;
 grant execute on function private.refresh_statistics() to authenticated;
 grant execute on function public.contact_sales(text, text, text, text) to anon, authenticated;
-grant execute on function public.ai_begin(uuid, uuid), public.stripe_event_once(text), public.stripe_event_forget(text) to service_role;
+grant execute on function public.ai_begin(uuid, uuid), public.signup_allowed(text), public.stripe_event_once(text), public.stripe_event_forget(text) to service_role;
