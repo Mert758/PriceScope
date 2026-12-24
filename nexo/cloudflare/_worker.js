@@ -1,5 +1,5 @@
 /*
- * https://nexoofis.pages.dev on Cloudflare Pages. The workflow pages.yml builds the site for this address and publishes the files
+ * https://nexooffice.pages.dev on Cloudflare Pages. The workflow pages.yml builds the site for this address and publishes the files
  * next to the other site; this worker hands them out under the own name. A push to main is therefore live without a new deployment.
  */
 const FILES = "https://mert758.github.io/PriceScope/nexo-site";

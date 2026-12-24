@@ -30,8 +30,8 @@ son sözü inceleme ekibi söyler. Apple isterse uygulama içi satın alma ayrı
 
 ## Mağaza formları için bilgiler
 
-- Gizlilik politikası: https://nexoofis.pages.dev/privacy (şablonu tamamlayın, avukata inceletin)
-- Destek adresi: https://nexoofis.pages.dev/contact
+- Gizlilik politikası: https://nexooffice.pages.dev/privacy (şablonu tamamlayın, avukata inceletin)
+- Destek adresi: https://nexooffice.pages.dev/contact
 - Hesap silme (iki mağaza da ister): uygulamada Ayarlar, Verileriniz, "Hesabımı sil"
 - Toplanan veriler: ad, e-posta, işletme kayıtları (finansal bilgi), fiş fotoğrafları, sorular. Hepsi hesaba bağlı, yalnızca uygulamanın çalışması için. Takip ve reklam yok.
 - İnceleme için: "Canlı demoyu aç" hesapsız çalışır. Ayrıca deneme hesabı verin.

@@ -18,7 +18,7 @@ Open http://127.0.0.1:5173/demo. The demo is a fictional restaurant and needs no
 
 ## Publishing
 
-`npm run build:pages` builds the app for https://nexoofis.pages.dev/. The workflow `.github/workflows/pages.yml`
+`npm run build:pages` builds the app for https://nexooffice.pages.dev/. The workflow `.github/workflows/pages.yml`
 does this on every push to `main`. The database is the Supabase project `yyihqblbiipwvbvsowlg`.
 `tests/e2e/smoke.mjs` checks an installation by hand: it opens a throwaway account, uses it and deletes it (`BASE_URL=... node tests/e2e/smoke.mjs`).
 
