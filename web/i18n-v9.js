@@ -2,6 +2,8 @@
 (() => {
 const L = ['en', 'tr', 'de', 'fr', 'es', 'it', 'ru', 'ar'];
 const X = String.raw`
+adm.k.renewal|Renewal|Yenileme|Verlängerung|Renouvellement|Renovación|Rinnovo|Продление|تجديد
+x.linkOld|This link has expired or was already used. Please request a new one.|Bu bağlantının süresi dolmuş veya daha önce kullanılmış. Yenisini isteyin.|Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte neu anfordern.|Ce lien a expiré ou a déjà servi. Demandez-en un nouveau.|Este enlace ha caducado o ya se usó. Pide uno nuevo.|Questo link è scaduto o già usato. Richiedine uno nuovo.|Ссылка устарела или уже использована. Запросите новую.|انتهت صلاحية هذا الرابط أو استُخدم من قبل. اطلب رابطاً جديداً.
 adm.k.refund|Refund|İade|Erstattung|Remboursement|Reembolso|Rimborso|Возврат|استرداد
 s.pay|Pay with Shopify|Shopify ile öde|Mit Shopify bezahlen|Payer avec Shopify|Pagar con Shopify|Paga con Shopify|Оплатить через Shopify|الدفع عبر Shopify
 s.coNote|You pay for the monthly subscription in our Shopify store. Your card details never reach PriceScope.|Aylık aboneliği Shopify mağazamızdan satın alırsınız. Kart bilgileriniz PriceScope’a ulaşmaz.|Das Monatsabo bezahlen Sie in unserem Shopify-Shop. Ihre Kartendaten erreichen PriceScope nie.|L’abonnement mensuel se paie dans notre boutique Shopify. Vos données de carte n’arrivent jamais chez PriceScope.|La suscripción mensual se paga en nuestra tienda Shopify. Los datos de tu tarjeta nunca llegan a PriceScope.|L’abbonamento mensile si paga nel nostro negozio Shopify. I dati della carta non arrivano mai a PriceScope.|Месячная подписка оплачивается в нашем магазине Shopify. Данные карты не попадают в PriceScope.|تدفع الاشتراك الشهري في متجرنا على Shopify. لا تصل بيانات بطاقتك إلى PriceScope.

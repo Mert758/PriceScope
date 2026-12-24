@@ -57,6 +57,15 @@ select public.t_ok(public.t_try($$select public.org_remove((select id from t.ids
 select public.t_ok(public.t_try($$select public.api_key_create('x')$$) = 'not_allowed', 'analyst can not create API keys');
 select public.t_ok((select count(*) from public.latest_prices((select id from t.ids where email = 'owner@a.test'))) = 1, 'latest prices for a member');
 
+-- an old browser window: read prices stay the newest ones, typed ones are kept, no record in the future
+reset role; select set_config('request.uid', '', false);
+insert into public.price_history (account_id, product_id, me, c, source, t) select id, 'p1', 12, '{"c1":5,"c2":7}', 'check', now() from t.ids where email = 'owner@a.test';
+set role authenticated; select public.t_act('ana@a.test');
+insert into public.price_history (account_id, product_id, me, c, t) select id, 'p1', 13, '{"c1":9,"c2":8}', now() + interval '3 hours' from t.ids where email = 'owner@a.test';
+select public.t_ok((select c->>'c1' = '5' and c->>'c2' = '8' and me = 13 and t <= now() from public.latest_prices((select id from t.ids where email = 'owner@a.test'))), 'an old window can not bring back old competitor prices');
+select public.t_ok(public.t_try($$select public.claim_check((select id from t.ids where email='owner@a.test'))$$) like 'permission denied%', 'the check lock belongs to the server');
+reset role; select public.t_ok(public.claim_check((select id from t.ids where email = 'owner@a.test')), 'a check can start'); select public.t_ok(not public.claim_check((select id from t.ids where email = 'owner@a.test')), 'but not twice at once'); set role authenticated;
+
 -- another customer sees nothing
 select public.t_act('owner@b.test');
 select public.t_ok((select count(*) from public.workspaces) + (select count(*) from public.price_history) + (select count(*) from public.link_status) + (select count(*) from public.org_members)
@@ -109,7 +118,8 @@ select public.t_ok((public.t_acc('shop@c.test')).renews > now() + interval '2 mo
 select public.t_ok(public.t_ord('3', 'wife@d.test', '88', 'pro') = 'unmatched', 'unknown e-mail waits');
 select public.t_ok(not public.shopify_claim((public.t_acc('other@d.test')).id, 'x@d.test', '3') and public.shopify_claim((public.t_acc('other@d.test')).id, 'Wife@d.test', '#3') and (public.t_acc('other@d.test')).status = 'active', 'order number and e-mail together connect it');
 select public.t_ok(not public.shopify_claim((public.t_acc('shop@c.test')).id, 'wife@d.test', '3'), 'an order can not be used twice');
-select public.shopify_refund('3', 350);
+select public.shopify_refund('3', 350, 'r1'); select public.shopify_refund('3', 350, 'r1');
+select public.t_ok((select count(*) from public.payments where kind = 'refund') = 1 and (select refunded from public.shopify_orders where id = '3') = 350, 'a repeated refund notification counts once');
 select public.t_ok((public.t_acc('other@d.test')).status = 'past_due', 'a full refund ends the access');
 update public.accounts set renews = now() - interval '2 days' where email = 'shop@c.test'; select public.shopify_expire();
 select public.t_ok((public.t_acc('shop@c.test')).status = 'active', 'three days of grace');

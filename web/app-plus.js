@@ -79,7 +79,7 @@
   const prodRows = () => {
     const q = A.fold(pf.q), list = A.ws.products.filter(p => (!q || A.fold([p.name, p.sku, p.barcode, p.brand].join(' ')).includes(q)) && (!pf.cat || p.cat === pf.cat) && (!pf.col || p.col === pf.col)
       && (!pf.pos || (pf.pos === 'paused' ? p.paused : pf.pos === 'bad' ? p.links.some(l => ['error', 'gone', 'mismatch'].includes(A.status(p, l).k)) : A.position(p) === pf.pos)));
-    const icon = p => p.img ? `<img class="pimg" src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="pimg">${PS.icon.box}</span>`;
+    const icon = p => /^https:/i.test(p.img || '') ? `<img class="pimg" src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="pimg">${PS.icon.box}</span>`;
     return table([[t('col.product')], ['SKU'], [t('x.p.cat')], [t('col.mine'), 'n'], [t('col.lowest'), 'n'], [t('x.avg'), 'n'], [t('col.links')], [t('col.status')], ['']],
       list.slice(0, shown).map(p => { const m = S.market(p.me, A.prices(p).map(l => l.price)), bad = p.links.filter(l => ['error', 'gone', 'mismatch'].includes(A.status(p, l).k)).length;
         return [`<div class="row" style="flex-wrap:nowrap;gap:10px">${icon(p)}<div>${link(p.id, p.name)}${p.brand ? `<div class="tiny mut">${esc(p.brand)}</div>` : ''}${p.alarm ? `<div class="alarm">${PS.icon.bell.replace('<svg', '<svg width="13" height="13"')} ${esc(t('alarm.' + p.alarm.type))}</div>` : ''}</div></div>`,
@@ -131,7 +131,7 @@
     const series = prodSeries(p, since), sib = A.ws.products.filter(x => x !== p && p.cat && x.cat === p.cat).slice(0, 8), r2 = v => Math.round(v * 100) / 100;
     const recs = (p.hist || []).filter(h => h.t >= since).flatMap(h => Object.entries(h.c || {}).filter(([c]) => comp(c)).map(([c, v]) => ({ h, c, v }))).reverse();
     return `<div class="row" style="justify-content:space-between;align-items:flex-end">${H1(t('tab.compare'))}<div style="flex:1;max-width:420px">${A.productPicker()}</div></div>
-    <div class="card phead">${p.img ? `<img src="${esc(p.img)}" alt="" referrerpolicy="no-referrer">` : ''}<div style="flex:1"><div class="row"><h2 style="margin:0;font-size:24px">${esc(p.name)}</h2>${A.posTag(p)}${p.paused ? stTag({ k: 'paused' }) : ''}</div>
+    <div class="card phead">${/^https:/i.test(p.img || '') ? `<img src="${esc(p.img)}" alt="" referrerpolicy="no-referrer">` : ''}<div style="flex:1"><div class="row"><h2 style="margin:0;font-size:24px">${esc(p.name)}</h2>${A.posTag(p)}${p.paused ? stTag({ k: 'paused' }) : ''}</div>
         <p class="small mut" style="margin:6px 0">${[p.brand, p.cat, p.col, p.sku && 'SKU ' + p.sku, p.barcode && t('x.p.barcode') + ' ' + p.barcode].filter(Boolean).map(esc).join(' · ')}</p>
         ${p.desc ? `<p class="small" style="margin:0">${esc(p.desc)}</p>` : ''}${A.okUrl(p.url) ? `<a class="small" href="${esc(p.url)}" target="_blank" rel="noopener">${t('x.p.url')} ↗</a>` : ''}</div>
       <div class="row ed" style="gap:8px"><button class="btn sm" data-edit="${p.id}">${t('prod.editLinks')}</button><button class="btn sm" data-alarm="${p.id}">${t('alarm.h')}</button><button class="btn sm p" data-goto="smart">${t('tab.smart')}</button></div></div>

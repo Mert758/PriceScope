@@ -50,3 +50,11 @@ Deno.test("api addresses", () => {
   assertEquals(r("/api/products/p1/history?days=abc"), { kind: "history", id: "p1", days: 30 });
   assertEquals(r("/api/other"), null);
 });
+
+Deno.test("shops take turns", async () => {
+  const src = await Deno.readTextFile(new URL("../functions/check-prices/index.ts", import.meta.url));
+  const f = src.slice(src.indexOf("export function takeTurns"), src.indexOf("const hostOf"));
+  const mod = await import("data:application/typescript;base64," + btoa(f));
+  assertEquals(mod.takeTurns(["a1", "a2", "a3", "b1", "c1", "c2"], (x: string) => x[0]), ["a1", "b1", "c1", "a2", "c2", "a3"]);
+  assertEquals(mod.takeTurns([], () => ""), []);
+});
