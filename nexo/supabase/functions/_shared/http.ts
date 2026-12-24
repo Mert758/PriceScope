@@ -4,7 +4,9 @@ const env = (k: string) => Deno.env.get(k) ?? "";
 export const SITE_URL = env("SITE_URL").replace(/\/$/, "");
 
 export const cors = {
-  "Access-Control-Allow-Origin": SITE_URL ? new URL(SITE_URL).origin : "*",
+  // The installed apps call from their own origins (app://nexo, capacitor://localhost, https://localhost). Access depends on
+  // the login token in each request, never on cookies, so the origin decides nothing.
+  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };

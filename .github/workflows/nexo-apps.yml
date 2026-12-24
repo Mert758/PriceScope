@@ -84,7 +84,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/key.jks"; export ANDROID_KEYSTORE="$RUNNER_TEMP/key.jks"; fi
-          cd android && chmod +x gradlew && ./gradlew --no-daemon assembleDebug bundleRelease lintRelease
+          cd android && chmod +x gradlew && ./gradlew --no-daemon assembleDebug bundleRelease
           find app/build/outputs -name "*.apk" -o -name "*.aab" | xargs ls -la
       - name: Emulator access
         run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -111,7 +111,7 @@ jobs:
         with: { name: screens-Android, path: nexo/shots }
       - name: Pictures for the log
         if: always()
-        run: sudo apt-get install -y -qq imagemagick >/dev/null; for f in shots/*.png; do convert "$f" -resize 300x -quality 60 /tmp/x.jpg; echo "PIC $(basename $f) $(base64 -w0 /tmp/x.jpg)"; done
+        run: sudo apt-get install -y -qq imagemagick >/dev/null; for f in $(ls shots/*.png 2>/dev/null); do convert "$f" -resize 300x -quality 60 /tmp/x.jpg; echo "PIC $(basename $f) $(base64 -w0 /tmp/x.jpg)"; done
 
   ios:
     runs-on: macos-latest

@@ -39,7 +39,8 @@ function open() {
 }
 
 app.whenReady().then(() => {
-  const html = readFileSync(INDEX, "utf8"), hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`).join(" ");
+  // The page is hashed the way the browser reads it: with plain line ends, also when the files were built on Windows.
+  const html = readFileSync(INDEX, "utf8").replace(/\r\n?/g, "\n"), hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`).join(" ");
   const db = /https:\/\/[a-z0-9]+\.supabase\.co/.exec(readFileSync(path.join(WEB, "server.txt"), "utf8"))?.[0] ?? "";
   const csp = `default-src 'none'; script-src 'self' ${hashes} 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: ${db}; media-src blob: https:; connect-src 'self' blob: ${db} ${db.replace("https", "wss")}; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'`;
   protocol.handle("app", async (req) => {
