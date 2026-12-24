@@ -277,3 +277,7 @@ deno test -A supabase/tests/
 ```bash
 supabase/tests/run_db_tests.sh
 ```
+
+## 21. Demo sürümü
+
+`demo/build.sh KLASÖR` komutu, `web/` klasöründen örnek verili bir demo üretir. Sunucuya bağlanmaz, ücret almaz, gerçek veri içermez.

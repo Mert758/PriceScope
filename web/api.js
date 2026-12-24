@@ -83,7 +83,7 @@ window.PS = window.PS || {};
   const local = {
     mode: () => storeMode,
     async init(){
-      try{ if (window.claude?.use) db = await Promise.race([claude.use('db'), new Promise(r => setTimeout(() => r(null), 9000))]); }catch{ db = null; }
+      try{ if (window.claude?.use && !cfg.demo) db = await Promise.race([claude.use('db'), new Promise(r => setTimeout(() => r(null), 9000))]); }catch{ db = null; }
       storeMode = db ? 'db' : 'local';
     },
     signedIn: () => !!session.get(),

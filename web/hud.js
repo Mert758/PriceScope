@@ -57,10 +57,10 @@
   const go = (label, fn) => { flow = { q: label, steps: [] }; step('h.s.got'); step('h.s.open', 'ok', label); fn(); };
   const command = async q => {
     q = q.trim(); if (!q || running() || A.busy) return;
-    const f = A.fold(q), few = q.split(/\s+/).length <= 4;
+    const f = A.fold(q), few = q.split(/\s+/).length <= 4 && !q.includes('?');   // a short order, not a question
     if (f === A.fold(t('dash.check')) || /^(check|update) (the )?prices/.test(f) || (few && /fiyat\S* (simdi )?kontrol/.test(f))){
       if (!A.canEdit()) return PS.toast(t('x.ro')); try{ const r = await A.runCheck(); A.draw(); if (r.live && r.errors.length) A.showCheck(r); }catch(x){ console.warn(x); A.draw(); } return; }
-    const tb = few && [...document.querySelectorAll('.side [data-tab]')].map(b => b.dataset.tab).find(k => f === A.fold(H.label(k)) || f.split(/\s+/).length > 1 && f.includes(A.fold(H.label(k)))); if (tb) return go(H.label(tb), () => { A.tab = tb; A.reset(); A.draw(); });
+    const tb = few && [...document.querySelectorAll('.side [data-tab]')].map(b => b.dataset.tab).find(k => (' ' + f + ' ').includes(' ' + A.fold(H.label(k)) + ' ')); if (tb) return go(H.label(tb), () => { A.tab = tb; A.reset(); A.draw(); });
     const p = A.ws.products.find(x => A.fold(x.name) === f || (x.sku && A.fold(x.sku) === f)); if (p) return go(p.name, () => { A.pid = p.id; A.tab = 'compare'; A.draw(); });
     const c = A.ws.competitors.find(x => A.fold(x.name) === f); if (c) return go(c.name, () => U.openComp(c.id));
     A.ask(q);

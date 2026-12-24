@@ -288,3 +288,4 @@ details>summary{cursor:pointer;min-height:28px}details[open]>summary{margin-bott
   body{background:#fff;font-size:12px}.top,.side,.sidewrap,.noprint,.agent-fab,#agentBox,.toast,.modal,.main>.notice,.tip{display:none!important}
   .shell{display:block}.main{padding:0}.report{border:0;padding:0}.report .scroll{overflow:visible}.report table{font-size:11px}.report td,.report th{padding:5px 6px}.report tr,.plot{break-inside:avoid}.report h3{break-after:avoid}.report .stack thead{display:table-header-group}
 }
+.top .adm-badge{background:#c02f2f}
