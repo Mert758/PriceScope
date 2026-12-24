@@ -5,7 +5,7 @@
 # GOOGLE_VERIFICATION (optional): the code from Google Search Console, if you verify with an HTML tag.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-OUT=${1:-dist}; OLD="https://mert758.github.io/PriceScope"
+OUT=${1:-dist}; OLD="https://pricescope.pages.dev"
 # On Cloudflare Pages the project's own free address is used (CF_PAGES_URL is https://<build>.<project>.pages.dev).
 if [ -z "${DOMAIN:-}" ]; then DOMAIN=pricescope.pages.dev; [[ "${CF_PAGES_URL:-}" =~ ^https://[a-z0-9-]+\.([a-z0-9-]+\.pages\.dev)/?$ ]] && DOMAIN=${BASH_REMATCH[1]}; fi
 rm -rf "$OUT"; cp -r web "$OUT"; rm -f "$OUT/netlify.toml" "$OUT/vercel.json" "$OUT/.nojekyll"
@@ -23,5 +23,5 @@ cat > "$OUT/_headers" <<'H'
 /sw.js
   Cache-Control: no-cache
 H
-if grep -rqI "mert758.github.io" "$OUT"; then echo "old address left:"; grep -rlI "mert758.github.io" "$OUT"; exit 1; fi
+if [ "https://$DOMAIN" != "$OLD" ]; then sed -i 's#location.replace("[^"]*"#location.replace("https://'"$DOMAIN"'/"#' "$OUT/index.html"; if grep -rlI "$OLD" "$OUT"; then echo "old address left"; exit 1; fi; fi
 echo "built $OUT for https://$DOMAIN"
