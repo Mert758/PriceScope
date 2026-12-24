@@ -22,6 +22,8 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
+      # /pricescope-site/ holds the files that pricescope.pages.dev hands out (deploy/cloudflare/_worker.js). Built before NEXO, so it holds PriceScope only.
+      - run: DOMAIN=pricescope.pages.dev bash deploy/build-site.sh dist && mv dist web/pricescope-site
       # NEXO is built into web/nexo and published next to PriceScope.
       # If its build fails, nothing is published and the live site stays as it is.
       - uses: actions/setup-node@v5
