@@ -8,7 +8,9 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
 const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url)), root = process.argv.includes("--root"), out = at(root ? "dist/" : "../web/nexo/");
-const SITE = (process.env.VITE_SITE_URL ?? /^VITE_SITE_URL=(\S+)/m.exec(readFileSync(at(".env.production"), "utf8"))[1]).replace(/\/?$/, "/");
+// Cloudflare Pages names the single build, https://1a2b3c.project.pages.dev; without the first part it is the address of the site.
+const pagesDev = process.env.CF_PAGES_URL?.replace(/^https:\/\/[^.]+\.(?=[^.]+\.pages\.dev)/, "https://");
+const SITE = (process.env.VITE_SITE_URL ?? pagesDev ?? /^VITE_SITE_URL=(\S+)/m.exec(readFileSync(at(".env.production"), "utf8"))[1]).replace(/\/?$/, "/");
 const LANGS = ["en", "tr", "de", "es", "ar"], text = {};
 const vite = await createServer({ configFile: false, root: at("."), appType: "custom", logLevel: "error", server: { middlewareMode: true, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
 for (const l of LANGS) text[l] = (await vite.ssrLoadModule(`/src/i18n/${l}.ts`)).default;
