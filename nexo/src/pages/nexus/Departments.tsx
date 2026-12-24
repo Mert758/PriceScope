@@ -14,7 +14,7 @@ export const STATUS: Record<Reading["status"], Tone> = { attention: "warn", acti
 const INNER: DeptId[] = ["ceo", "finance", "bi", "strategy", "operations", "product", "sales", "marketing"];
 const OUTER: DeptId[] = ["hr", "pm", "data", "it", "security", "legal", "research", "procurement", "logistics", "quality", "support", "pr", "social"];
 const place = (list: DeptId[], rx: number, ry: number, turn: number) => list.map((id, i): [DeptId, { x: number; y: number }] => { const a = ((i / list.length) * 360 + turn) * (Math.PI / 180); return [id, { x: 50 + Math.cos(a) * rx, y: 50 + Math.sin(a) * ry }]; });
-const AT = Object.fromEntries([...place(INNER, 25, 29, -90), ...place(OUTER, 43, 42, -75)]) as Record<DeptId, { x: number; y: number }>;
+const AT = Object.fromEntries([...place(INNER, 25, 29, -90), ...place(OUTER, 43, 45, -75)]) as Record<DeptId, { x: number; y: number }>;
 
 export default function Departments() {
   const { t } = useTranslation(), { base } = useWorkspace(), { readings, busy, run } = useCommander(), [q, setQ] = useState(""), [focus, setFocus] = useState<DeptId | null>(null);
