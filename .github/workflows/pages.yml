@@ -27,7 +27,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - run: npm ci && npm run build:pages
+      # /nexo/ is the first address, /nexo-site/ holds the files that nexoofis.pages.dev hands out (nexo/cloudflare/_worker.js).
+      - run: npm ci && npm run build:pages && npm run build:domain && cp -r dist ../web/nexo-site
         working-directory: nexo
       - uses: actions/upload-pages-artifact@v4
         with:
