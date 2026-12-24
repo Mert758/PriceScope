@@ -1,15 +1,18 @@
-import { Laptop, Menu, Smartphone, X } from "lucide-react";
+import { ArrowLeft, Laptop, Menu, Smartphone, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Outlet } from "react-router";
+import { Link, Outlet, useNavigate } from "react-router";
+import { IS_APP } from "@/lib/app";
 import { useSession } from "@/lib/session";
 import { useSite } from "@/lib/site";
 import { LanguageSelect, ThemeToggle } from "./controls";
 import { ButtonLink, IconButton, Logo, cx } from "./ui";
 
 export function SiteLayout() {
-  const { t } = useTranslation(), { session } = useSession(), [open, setOpen] = useState(false);
+  const { t } = useTranslation(), { session } = useSession(), nav = useNavigate(), [open, setOpen] = useState(false);
   const links = (["features", "preview", "pricing", "faq"] as const).map((k) => <a key={k} href={`${import.meta.env.BASE_URL}#${k}`} onClick={() => setOpen(false)} className="py-2 text-soft hover:text-ink">{t(`land.nav.${k}`)}</a>);
+  // Inside the app these pages are only read in between: a way back instead of the website around them.
+  if (IS_APP) return <div className="min-h-dvh bg-surface"><header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface px-3"><IconButton label={t("common.back")} icon={ArrowLeft} className="rtl:-scale-x-100" onClick={() => (window.history.length > 1 ? nav(-1) : nav("/"))} /><Logo /></header><main id="main"><Outlet /></main></div>;
   return (
     <div className="flex min-h-dvh flex-col bg-surface">
       <a href="#main" className="sr-only z-50 rounded-lg bg-brand px-4 py-2 text-onbrand focus:not-sr-only focus:fixed focus:start-3 focus:top-3">{t("common.skip")}</a>

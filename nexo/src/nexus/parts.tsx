@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { AssistantMessage } from "@/components/answer";
 import { Button, Delta, IconButton, cx, useFeedback } from "@/components/ui";
 import type { ImportBatch, Task } from "@/data/store";
+import { canListen, listen } from "@/lib/voice";
 import { useWorkspace } from "@/lib/workspace";
 import { storedActivity, useSessionActivity, type Activity } from "./activity";
 import { STAGES, useCommander, type Run } from "./commander";
@@ -14,31 +15,23 @@ import { DEPT_ICON } from "./icons";
 export const DeptName = ({ id }: { id: string }) => { const { t } = useTranslation(); return <>{t(`nx.dept.${id}`)}</>; };
 
 // Voice --------------------------------------------------------------------------------------------
-interface Recognition { lang: string; interimResults: boolean; start(): void; stop(): void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null }
-const Speech = (window as unknown as Record<string, (new () => Recognition) | undefined>).SpeechRecognition ?? (window as unknown as Record<string, (new () => Recognition) | undefined>).webkitSpeechRecognition;
-const VOICE: Record<string, string> = { en: "en-US", tr: "tr-TR", de: "de-DE", es: "es-ES", ar: "ar-SA" };
-
 /** The command line. Text and, where the browser offers it, speech. */
 export function CommandInput({ large, dept, onSent, autoFocus }: { large?: boolean; dept?: DeptId; onSent?: () => void; autoFocus?: boolean }) {
   const { t, i18n } = useTranslation(), { ask, busy } = useCommander(), { toast } = useFeedback();
-  const [text, setText] = useState(""), [listening, setListening] = useState(false), rec = useRef<Recognition | null>(null), box = useRef<HTMLInputElement>(null);
-  useEffect(() => () => rec.current?.stop(), []);
+  const [text, setText] = useState(""), [listening, setListening] = useState(false), stop = useRef<(() => void) | null>(null), box = useRef<HTMLInputElement>(null);
+  useEffect(() => () => stop.current?.(), []);
   const send = (v: string) => { if (!v.trim() || busy) return; setText(""); void ask(v, { dept }); onSent?.(); };
   const talk = () => {
-    if (listening) { rec.current?.stop(); return; }
-    const r = new Speech!();
-    rec.current = r; r.lang = VOICE[i18n.language] ?? "en-US"; r.interimResults = true;
-    r.onresult = (e) => { const last = e.results[e.results.length - 1]; setText(Array.from(e.results).map((x) => x[0].transcript).join("")); if (last.isFinal) box.current?.focus(); };
-    r.onerror = (e) => { setListening(false); if (e.error !== "aborted" && e.error !== "no-speech") toast(t("nx.voiceError"), true); };
-    r.onend = () => setListening(false);
-    try { r.start(); setListening(true); } catch { toast(t("nx.voiceError"), true); }
+    if (listening) { stop.current?.(); return; }
+    setListening(true);
+    stop.current = listen(i18n.language, { text: setText, end: () => { setListening(false); stop.current = null; box.current?.focus(); }, fail: () => toast(t("nx.voiceError"), true) });
   };
   const hour = new Date().getHours(), hello = t(hour < 5 || hour >= 18 ? "nx.evening" : hour < 12 ? "nx.morning" : "nx.afternoon");
   return (
     <form className={cx("nx-command flex w-full items-center gap-2", large ? "min-h-15 px-3" : "min-h-10 px-2", listening && "nx-listening")} onSubmit={(e) => { e.preventDefault(); send(text); }}>
       <ScanLine size={large ? 21 : 17} aria-hidden className="ms-1 shrink-0 text-accent" />
       <input ref={box} autoFocus={autoFocus} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} aria-label={t("nx.command")} placeholder={large ? `${hello} ${t("nx.ask")}` : t("nx.command")} className={cx("min-w-0 flex-1 bg-transparent px-1 outline-none placeholder:text-muted", large ? "text-base sm:text-lg" : "text-sm")} />
-      <IconButton label={t(!Speech ? "nx.voiceNone" : listening ? "nx.voiceStop" : "nx.voice")} icon={Speech ? Mic : MicOff} disabled={!Speech} aria-pressed={listening} onClick={talk} className={listening ? "text-neg" : ""} />
+      <IconButton label={t(!canListen ? "nx.voiceNone" : listening ? "nx.voiceStop" : "nx.voice")} icon={canListen ? Mic : MicOff} disabled={!canListen} aria-pressed={listening} onClick={talk} className={listening ? "text-neg" : ""} />
       <Button type="submit" size={large ? "md" : "sm"} busy={busy} disabled={!text.trim()} aria-label={t("ai.send")}>{!busy && <ArrowUp size={17} aria-hidden />}</Button>
     </form>
   );

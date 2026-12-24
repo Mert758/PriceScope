@@ -5,12 +5,12 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import type { AuthError } from "@supabase/supabase-js";
 import { FormPage } from "@/components/site";
 import { Button, ButtonLink, Check, Empty, Field, Loading, Notice } from "@/components/ui";
+import { IS_APP, IS_MOBILE_APP, openUrl, web } from "@/lib/app";
 import { CONNECTED } from "@/lib/config";
 import { callFunction } from "@/lib/functions";
 import { rules, useForm } from "@/lib/form";
 import { db, setRemember, supabase, useSession } from "@/lib/session";
 
-const here = (path: string) => new URL(`${import.meta.env.BASE_URL}${path}`, window.location.origin).href;
 const reason = (e: AuthError) => {
   if (e.code === "invalid_credentials") return "auth.wrong";
   if (e.code === "email_not_confirmed") return "auth.notConfirmed";
@@ -37,7 +37,7 @@ export function Signup() {
     if (!made.data) { setBusy(false); return setError(({ exists: "auth.exists", weak: "auth.weak", too_many: "auth.tooMany", bad_email: "auth.badEmail" } as Record<string, string>)[made.error] ?? "auth.failed"); }
     if (made.data.created) { const { error: x } = await db().auth.signInWithPassword({ email: address, password: f.values.password }); setBusy(false); return x ? setError(reason(x)) : undefined; }
     // The installation asks for a confirmed address: the normal sign-up sends the link.
-    const { data, error: e } = await db().auth.signUp({ email: f.values.email.trim(), password: f.values.password, options: { data: { full_name: f.values.name.trim(), locale: i18n.language }, emailRedirectTo: here("app") } });
+    const { data, error: e } = await db().auth.signUp({ email: f.values.email.trim(), password: f.values.password, options: { data: { full_name: f.values.name.trim(), locale: i18n.language }, emailRedirectTo: web("app") } });
     setBusy(false);
     if (e) return setError(reason(e));
     // An address that already has an account gives the same page, so nobody can find out who is registered.
@@ -68,9 +68,9 @@ export function Login({ admin }: { admin?: boolean }) {
   return <FormPage card title={title} sub={t(admin ? "ad.loginSub" : "foot.loginP")}><form noValidate className="space-y-5" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
     <Field label={t("auth.email")} error={f.errors.email && t(f.errors.email)}>{(a) => <input {...a} {...f.bind("email")} type="email" autoComplete="email" />}</Field>
     <Field label={t("auth.password")} error={f.errors.password && t(f.errors.password)}>{(a) => <Password input={a} {...f.bind("password")} autoComplete="current-password" />}</Field>
-    <div><Check label={t("foot.remember")} checked={stay} onChange={setStay} /><p className="ps-[26px] text-sm text-muted">{t("foot.rememberP")}</p></div>
+    {!IS_MOBILE_APP && <div><Check label={t("foot.remember")} checked={stay} onChange={setStay} /><p className="ps-[26px] text-sm text-muted">{t("foot.rememberP")}</p></div>}
     {error && <div role="alert" className="flex flex-wrap items-center gap-3 text-neg">{t(error)}{error === "auth.notConfirmed" && <Button size="sm" kind="secondary" onClick={() => nav("/verify", { state: { email: f.values.email.trim() } })}>{t("auth.resend")}</Button>}</div>}
-    <Button type="submit" size="lg" className="w-full" busy={busy}>{t("auth.login")}</Button><p><Link className="link" to="/forgot">{t("auth.forgot")}</Link></p>
+    <Button type="submit" size="lg" className="w-full" busy={busy}>{t("auth.login")}</Button><p>{IS_APP ? <button type="button" className="link" onClick={() => void openUrl(web("forgot"))}>{t("auth.forgot")}</button> : <Link className="link" to="/forgot">{t("auth.forgot")}</Link>}</p>
     {!admin && <p className="flex flex-wrap items-center gap-3">{t("auth.noAccount")} <ButtonLink kind="secondary" to="/signup">{t("foot.start")}</ButtonLink></p>}
   </form></FormPage>;
 }
@@ -78,7 +78,7 @@ export function Login({ admin }: { admin?: boolean }) {
 export function Forgot() {
   const { t } = useTranslation(), [sent, setSent] = useState(false), [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false), f = useForm({ email: "" }, { email });
   if (!CONNECTED) return <NotConnected title={t("auth.forgotTitle")} />;
-  return <FormPage title={t("auth.forgotTitle")} sub={t("auth.forgotSub")}>{sent ? <Notice tone="good">{t("auth.linkSent", { email: f.values.email })}</Notice> : <form noValidate className="panel space-y-4 p-6" onSubmit={async (e) => { e.preventDefault(); if (!f.valid()) return; setBusy(true); const r = await db().auth.resetPasswordForEmail(f.values.email.trim(), { redirectTo: here("reset") }); setBusy(false); if (r.error) setError(reason(r.error)); else setSent(true); }}>
+  return <FormPage title={t("auth.forgotTitle")} sub={t("auth.forgotSub")}>{sent ? <Notice tone="good">{t("auth.linkSent", { email: f.values.email })}</Notice> : <form noValidate className="panel space-y-4 p-6" onSubmit={async (e) => { e.preventDefault(); if (!f.valid()) return; setBusy(true); const r = await db().auth.resetPasswordForEmail(f.values.email.trim(), { redirectTo: web("reset") }); setBusy(false); if (r.error) setError(reason(r.error)); else setSent(true); }}>
     <Err k={error} /><Field label={t("auth.email")} error={f.errors.email && t(f.errors.email)}>{(a) => <input {...a} {...f.bind("email")} type="email" autoComplete="email" />}</Field><Button type="submit" className="w-full" busy={busy}>{t("auth.sendLink")}</Button></form>}<p className="mt-5 text-center"><Link className="link" to="/login">{t("auth.login")}</Link></p></FormPage>;
 }
 
@@ -95,5 +95,5 @@ export function Verify() {
   useEffect(() => { if (done) { const x = setTimeout(() => setDone(false), 60_000); return () => clearTimeout(x); } }, [done]);
   if (session) return <Navigate to="/app" replace />;
   if (!supabase || !address) return <Navigate to="/login" replace />;
-  return <FormPage title={t("auth.verifyTitle")}><div className="panel space-y-4 p-6"><p><Trans i18nKey="auth.verifySub" values={{ email: address }} /></p><Err k={error} /><Button kind="secondary" disabled={done} onClick={async () => { const { error: e } = await db().auth.resend({ type: "signup", email: address, options: { emailRedirectTo: here("app") } }); if (e) setError(reason(e)); else { setError(null); setDone(true); } }}>{t(done ? "auth.resent" : "auth.resend")}</Button></div></FormPage>;
+  return <FormPage title={t("auth.verifyTitle")}><div className="panel space-y-4 p-6"><p><Trans i18nKey="auth.verifySub" values={{ email: address }} /></p><Err k={error} /><Button kind="secondary" disabled={done} onClick={async () => { const { error: e } = await db().auth.resend({ type: "signup", email: address, options: { emailRedirectTo: web("app") } }); if (e) setError(reason(e)); else { setError(null); setDone(true); } }}>{t(done ? "auth.resent" : "auth.resend")}</Button></div></FormPage>;
 }

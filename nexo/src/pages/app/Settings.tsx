@@ -7,6 +7,7 @@ import { PlanTable } from "@/components/plans";
 import { Badge, Button, ButtonLink, Empty, Field, Loading, Modal, Notice, PageHead, Panel, cx, useFeedback } from "@/components/ui";
 import { LiveStore, explain } from "@/data/live-store";
 import { StoreError } from "@/data/store";
+import { IS_APP, IS_MOBILE_APP, openUrl, web } from "@/lib/app";
 import { useLive } from "@/lib/live";
 import { download, fileName, toCsv } from "@/lib/csv";
 import { rules, useForm } from "@/lib/form";
@@ -86,9 +87,9 @@ function Team() {
   useEffect(() => { if (store.mode === "live") void load(); }, [store.mode, load]);
   if (store.mode === "demo") return <DemoOnly />;
   const act = (run: () => PromiseLike<{ data?: unknown; error: { message: string } | null }>, done?: string) => attempt(async () => { const r = await run(); if (r.error) throw explain(r.error); if (Array.isArray(r.data) && !r.data.length) throw new StoreError("err.denied"); await load(); return true; }, done);
-  const roles = ["admin", "editor", "viewer"], copy = (id: string) => attempt(() => navigator.clipboard.writeText(new URL(`${import.meta.env.BASE_URL}app?invite=${id}`, window.location.origin).href), t("set.linkCopied"));
+  const roles = ["admin", "editor", "viewer"], copy = (id: string) => attempt(() => navigator.clipboard.writeText(web(`app?invite=${id}`)), t("set.linkCopied"));
   return <div className="space-y-4">
-    {!features.multi_business ? <Notice action={<ButtonLink size="sm" to="/contact">{t("bill.talk")}</ButtonLink>}>{t("set.teamLocked")}</Notice> : (role === "owner" || role === "admin") && <Panel title={t("set.invite")} note={t("set.inviteNote")}><form noValidate className="flex flex-wrap items-start gap-3" onSubmit={async (e) => { e.preventDefault(); if (f.valid() && await act(() => db().rpc("invite_member", { p_business: b, p_email: f.values.email, p_role: f.values.role }), t("set.invited"))) f.set("email", ""); }}>
+    {!features.multi_business ? <Notice action={!IS_MOBILE_APP && <ButtonLink size="sm" to="/contact">{t("bill.talk")}</ButtonLink>}>{t("set.teamLocked")}</Notice> : (role === "owner" || role === "admin") && <Panel title={t("set.invite")} note={t("set.inviteNote")}><form noValidate className="flex flex-wrap items-start gap-3" onSubmit={async (e) => { e.preventDefault(); if (f.valid() && await act(() => db().rpc("invite_member", { p_business: b, p_email: f.values.email, p_role: f.values.role }), t("set.invited"))) f.set("email", ""); }}>
       <Field className="w-72" label={t("set.email")} error={f.errors.email && t(f.errors.email)}>{(a) => <input {...a} {...f.bind("email")} type="email" />}</Field><Field label={t("set.role")}>{(a) => <select {...a} {...f.bind("role")}>{roles.map((r) => <option key={r} value={r}>{t(`set.roles.${r}`)}</option>)}</select>}</Field><Button type="submit" className="mt-6">{t("set.invite")}</Button></form><p className="mt-3 text-sm text-muted">{t("set.roleNote")}</p></Panel>}
     <Panel title={t("set.team")}>{!people ? <Loading /> : <ul className="-my-2 divide-y divide-line">{people.map((m) => <li key={m.user_id} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-0 flex-1"><p className="truncate font-medium">{m.full_name || m.email}</p><p className="truncate text-sm text-muted">{m.email}</p></div>
       {role === "owner" && m.role !== "owner" ? <select className="field w-auto" aria-label={`${t("set.role")}: ${m.email}`} value={m.role} onChange={(e) => void act(() => db().from("memberships").update({ role: e.target.value }).eq("business_id", b).eq("user_id", m.user_id).select("role"), t("common.saved"))}>{roles.map((r) => <option key={r} value={r}>{t(`set.roles.${r}`)}</option>)}</select> : <Badge>{t(`set.roles.${m.role}`)}</Badge>}
@@ -103,12 +104,13 @@ function Billing() {
   useEffect(() => { if (store.mode === "live") void callFunction<{ configured: boolean; method: string | null }>("billing", { action: "status" }).then((r) => { setReady(!!r.data?.configured); setMethod(r.data?.method ?? null); }); }, [store.mode]);
   // The provider confirms on its own channel, so the page looks a few times after a checkout.
   useEffect(() => { if (result !== "done" || !refresh) return; let n = 0; const timer = setInterval(() => { void refresh(); if (++n >= 10) clearInterval(timer); }, 4000); return () => clearInterval(timer); }, [result, refresh]);
+  if (IS_MOBILE_APP) return <div className="space-y-4">{s && <Panel title={t("bill.current")}><p className="text-2xl font-semibold">{t(`plan.${s.plan_id}`)}</p><p className="mt-1 text-soft">{active ? s.status === "trialing" ? t("bill.trialUntil", { date: new Date(s.trial_ends_at!).toLocaleDateString(i18n.language, { dateStyle: "long" }) }) : t("adm.st.active") : t(s.suspended ? "more.suspended" : "app.ended")}</p></Panel>}<Notice>{t("app.plansNote")}</Notice></div>;
   if (store.mode === "demo" || !s) return <div className="space-y-4"><Notice>{t("set.demoSetting")}</Notice><PlanTable plans={plans} action={(p) => (p.price_cents === null ? <ButtonLink kind="secondary" to="/contact">{t("bill.talk")}</ButtonLink> : <ButtonLink kind="secondary" to="/signup">{t("land.trial")}</ButtonLink>)} /></div>;
   const date = (d: string) => new Date(d).toLocaleDateString(i18n.language, { dateStyle: "long" }), paying = (s.source === "stripe" || (s.source === "shopify" && active)) && (s.status === "active" || s.status === "past_due"), viaShop = method === "shopify" && s.source !== "stripe", owner = role === "owner" && !s.parent_business_id;
   const go = async (action: string, plan?: string) => {
     setBusy(plan ?? action);
     const r = await callFunction<{ url?: string; changed?: boolean }>("billing", { action, plan, business_id: ds.business.id });
-    if (r.data?.url) { window.location.href = r.data.url; return; }
+    if (r.data?.url) { if (!IS_APP) { window.location.href = r.data.url; return; } await openUrl(r.data.url); setBuy(null); setBusy(""); return; }
     if (r.data?.changed) { await refresh?.(); toast(t("bill.changed")); } else toast(t("bill.failed"), true);
     setBusy("");
   };

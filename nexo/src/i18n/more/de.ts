@@ -210,5 +210,6 @@ const more = {
     suspended: "Dieses Konto ist gesperrt. Ihre Daten können Sie weiter lesen und exportieren. Kontaktieren Sie uns.",
     capacity: "Zurzeit sind alle Plätze vergeben. Bitte kontaktieren Sie uns.",
   },
+  app: { plansNote: "Tarife lassen sich in dieser App nicht ändern.", ended: "Ihr Zugang ist abgelaufen. Ihre Daten sind sicher und lassen sich weiter lesen und exportieren." },
 };
 export default more;

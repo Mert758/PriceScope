@@ -6,6 +6,7 @@ import { CategoryBars } from "@/components/marks";
 import { Badge, Button, ButtonLink, Check, DataTable, Empty, Field, IconButton, Modal, PageHead, Panel, SearchBox, useFeedback } from "@/components/ui";
 import { orNull, rules, useForm } from "@/lib/form";
 import { PeriodPicker, usePeriod } from "@/lib/period";
+import { openFile } from "@/lib/app";
 import { useWorkspace } from "@/lib/workspace";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -30,7 +31,7 @@ export default function Expenses() {
             { key: "cat", head: t("exp.category"), hide: "sm", sort: (e) => t(`cat.${e.category}`), cell: (e) => t(`cat.${e.category}`) },
             { key: "amount", head: t("exp.amount"), num: true, sort: (e) => e.amount, cell: (e) => <span className="font-medium">{fmt.money(e.amount, true)}</span> },
             { key: "x", head: "", num: true, cell: (e) => <span className="inline-flex">
-              {e.receipt_path && <IconButton label={t("exp.viewReceipt")} icon={Paperclip} onClick={async () => { const tab = window.open("", "_blank"); const url = await attempt(() => store.receiptUrl(e.receipt_path!)); if (url && tab) { tab.opener = null; tab.location.href = url; } else tab?.close(); }} />}
+              {e.receipt_path && <IconButton label={t("exp.viewReceipt")} icon={Paperclip} onClick={() => void openFile(() => attempt(() => store.receiptUrl(e.receipt_path!)))} />}
               {canEdit && <>{!e.paid_on && <IconButton label={t("exp.markPaid")} icon={CheckIcon} onClick={() => void attempt(() => save("expenses", { ...e, paid_on: today }), t("common.saved"))} />}
                 <IconButton label={`${t("common.edit")}: ${e.vendor ?? ""}`} icon={Pencil} onClick={() => setEdit(e)} />
                 <IconButton label={`${t("common.delete")}: ${e.vendor ?? ""}`} icon={Trash2} onClick={async () => { if (await confirm(t("exp.deleteConfirm"), t("common.delete"))) void attempt(async () => { await remove("expenses", e.id); if (e.receipt_path) await store.removeReceipt(e.receipt_path); }, t("common.deleted")); }} /></>}

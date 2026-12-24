@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { StoreError } from "@/data/store";
+import { FAILED, IS_MOBILE_APP } from "@/lib/app";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -74,7 +75,7 @@ export function Skeleton() {
 }
 export function Locked({ feature, plan }: { feature: string; plan: string }) {
   const { t } = useTranslation();
-  return <div className="panel"><Empty icon={Lock} title={t("bill.locked")} action={<ButtonLink to="../settings/billing">{t("bill.see")}</ButtonLink>}>{t("bill.lockedBody", { feature, plan })}</Empty></div>;
+  return <div className="panel"><Empty icon={Lock} title={t("bill.locked")} action={!IS_MOBILE_APP && <ButtonLink to="../settings/billing">{t("bill.see")}</ButtonLink>}>{IS_MOBILE_APP ? feature : t("bill.lockedBody", { feature, plan })}</Empty></div>;
 }
 
 export function Tabs<T extends string>({ value, options, onChange, label }: { value: T; options: [T, ReactNode][]; onChange: (v: T) => void; label: string }) {
@@ -133,6 +134,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     try { const r = await run(); if (done) toast(done); return r; }
     catch (e) { toast(t(e instanceof StoreError ? e.key : navigator.onLine ? "err.save" : "err.offline"), true); return undefined; }
   }, [toast, t]);
+  useEffect(() => { const f = () => toast(t("err.save"), true); addEventListener(FAILED, f); return () => removeEventListener(FAILED, f); }, [toast, t]);
   return (
     <FeedbackCtx.Provider value={{ toast, confirm, attempt }}>
       {children}

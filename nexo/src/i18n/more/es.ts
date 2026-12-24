@@ -210,5 +210,6 @@ const more = {
     suspended: "Esta cuenta está suspendida. Aún puede leer y exportar sus registros. Póngase en contacto con nosotros.",
     capacity: "Ahora mismo no quedan plazas. Póngase en contacto con nosotros.",
   },
+  app: { plansNote: "Los planes no se pueden cambiar en esta aplicación.", ended: "Su acceso ha terminado. Sus registros están seguros y puede seguir leyéndolos y exportándolos." },
 };
 export default more;

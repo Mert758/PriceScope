@@ -12,6 +12,7 @@ import { Button, Empty, FeedbackProvider, Loading, Locked, Panel, Skeleton, useF
 import { DemoStore } from "@/data/demo-store";
 import { LiveStore, explain } from "@/data/live-store";
 import type { Features } from "@/data/store";
+import { IS_APP } from "@/lib/app";
 import { LiveProvider, useLive } from "@/lib/live";
 import { PeriodProvider } from "@/lib/period";
 import { DEFAULT_PLANS } from "@/lib/plans";
@@ -21,7 +22,7 @@ import { WorkspaceProvider, useWorkspace, type Access, type PlanId } from "@/lib
 import { Forgot, Login, Reset, Signup, Verify } from "@/pages/public/Auth";
 import { Contact, NotFound, Privacy, Terms } from "@/pages/public/Info";
 
-const Landing = lazy(() => import("@/pages/public/Landing")), Dashboard = lazy(() => import("@/pages/app/Dashboard")), Analyst = lazy(() => import("@/pages/app/Analyst")), Recommendations = lazy(() => import("@/pages/app/Recommendations"));
+const Welcome = lazy(() => import("@/pages/public/Welcome")), Landing = lazy(() => import("@/pages/public/Landing")), Dashboard = lazy(() => import("@/pages/app/Dashboard")), Analyst = lazy(() => import("@/pages/app/Analyst")), Recommendations = lazy(() => import("@/pages/app/Recommendations"));
 const Financials = lazy(() => import("@/pages/app/Financials")), Products = lazy(() => import("@/pages/app/Products")), Customers = lazy(() => import("@/pages/app/Customers")), CashFlow = lazy(() => import("@/pages/app/CashFlow"));
 const Reports = lazy(() => import("@/pages/app/Reports")), Sales = lazy(() => import("@/pages/app/Sales")), Expenses = lazy(() => import("@/pages/app/Expenses")), Import = lazy(() => import("@/pages/app/Import"));
 const CommandCenter = lazy(() => import("@/pages/nexus/CommandCenter")), Departments = lazy(() => import("@/pages/nexus/Departments")), Department = lazy(() => import("@/pages/nexus/Department")), Decisions = lazy(() => import("@/pages/nexus/Decisions")), Projects = lazy(() => import("@/pages/nexus/Projects"));
@@ -32,7 +33,8 @@ export default function App() {
   return (
     <Crash><FeedbackProvider><SessionProvider><BrowserRouter basename={import.meta.env.BASE_URL}>
       <Suspense fallback={<Skeleton />}><Routes>
-        <Route element={<SiteLayout />}><Route index element={<Landing />} /><Route path="contact" element={<Contact />} /><Route path="privacy" element={<Privacy />} /><Route path="terms" element={<Terms />} /><Route path="*" element={<NotFound />} /></Route>
+        {IS_APP && <Route index element={<Welcome />} />}
+        <Route element={<SiteLayout />}>{!IS_APP && <Route index element={<Landing />} />}<Route path="contact" element={<Contact />} /><Route path="privacy" element={<Privacy />} /><Route path="terms" element={<Terms />} /><Route path="*" element={<NotFound />} /></Route>
         <Route path="signup" element={<Signup />} /><Route path="login" element={<Login />} /><Route path="forgot" element={<Forgot />} /><Route path="reset" element={<Reset />} /><Route path="verify" element={<Verify />} />
         <Route path="demo" element={<Demo />}>{pages()}</Route>
         <Route path="app" element={<Live />}>{pages()}</Route>

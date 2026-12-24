@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ProfitBridge, bridgeSteps } from "@/components/marks";
 import { Button, Delta, Empty, PageHead } from "@/components/ui";
 import { download, fileName, toCsv } from "@/lib/csv";
+import { IS_MOBILE_APP } from "@/lib/app";
 import { useWorkspace } from "@/lib/workspace";
 
 export default function Reports() {
@@ -23,7 +24,7 @@ export default function Reports() {
   const csv = () => download(`${fileName(ds.business.name)}-${m.month}.csv`, toCsv([t("col.item"), fmt.month(m.month), before ? fmt.month(before.month) : ""], [...rows.map((r) => [r[0], r[1], r[2]]), [t("metric.sales"), m.orders, before?.orders], [t("metric.cash"), l.cashBalance(d.r.to)], [], ...d.exp.map((e) => [t(`cat.${e.category}`), e.amount]), [], ...d.products.map((x) => [x.product.name, x.grossProfit])]));
   return (
     <>
-      <div className="no-print"><PageHead title={t("rep.title")}><select className="field w-auto" aria-label={t("rep.month")} value={pick} onChange={(e) => setPick(e.target.value)}>{months.map((x) => <option key={x.month} value={x.month}>{fmt.month(x.month)}{x.partial ? ` (${t("fin.partial")})` : ""}</option>)}</select><Button kind="secondary" onClick={csv}><Download size={17} aria-hidden />{t("rep.csv")}</Button><Button onClick={() => window.print()}><Printer size={17} aria-hidden />{t("rep.print")}</Button></PageHead></div>
+      <div className="no-print"><PageHead title={t("rep.title")}><select className="field w-auto" aria-label={t("rep.month")} value={pick} onChange={(e) => setPick(e.target.value)}>{months.map((x) => <option key={x.month} value={x.month}>{fmt.month(x.month)}{x.partial ? ` (${t("fin.partial")})` : ""}</option>)}</select><Button kind="secondary" onClick={csv}><Download size={17} aria-hidden />{t("rep.csv")}</Button>{!IS_MOBILE_APP && <Button onClick={() => window.print()}><Printer size={17} aria-hidden />{t("rep.print")}</Button>}</PageHead></div>
       <article className="panel mx-auto max-w-4xl p-6 sm:p-10 print:border-0 print:p-0">
         <header className="mb-8 border-b-2 border-ink pb-4"><p className="text-muted">{t("rep.heading")}</p><h2 className="text-3xl">{ds.business.name}</h2><p className="text-lg">{fmt.month(m.month)}{m.partial && ` (${t("fin.partial")})`}</p></header>
         <ProfitBridge steps={bridgeSteps(m, t)} fmt={fmt} />

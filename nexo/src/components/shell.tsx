@@ -3,6 +3,7 @@ import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { recommend } from "@engine";
+import { IS_MOBILE_APP } from "@/lib/app";
 import { db, supabase, useSession } from "@/lib/session";
 import { useWorkspace } from "@/lib/workspace";
 import { LanguageSelect, ThemeToggle } from "./controls";
@@ -68,12 +69,12 @@ export function StatusNotices() {
   const [news, setNews] = useState<{ id: string; title: string; body: string; level: string }[]>([]);
   const [hidden, hide] = useState<string[]>(() => JSON.parse(localStorage.getItem("nexo.news") ?? "[]"));
   useEffect(() => { if (w.store.mode === "live") void db().from("announcements").select("id, title, body, level").eq("active", true).order("created_at", { ascending: false }).limit(3).then(({ data }) => setNews(data ?? [])); }, [w.store]);
-  const s = w.subscription, plans = <ButtonLink to={`${w.base}/settings/billing`} size="sm">{t("bill.see")}</ButtonLink>;
+  const s = w.subscription, plans = !IS_MOBILE_APP && <ButtonLink to={`${w.base}/settings/billing`} size="sm">{t("bill.see")}</ButtonLink>;
   return (
     <div className="no-print space-y-3 not-empty:mb-5">
       {news.filter((n) => !hidden.includes(n.id)).map((n) => <Notice key={n.id} tone={n.level === "warning" ? "warn" : "info"} action={<Button size="sm" kind="ghost" onClick={() => { const x = [...hidden, n.id].slice(-50); hide(x); localStorage.setItem("nexo.news", JSON.stringify(x)); }}>{t("common.close")}</Button>}><strong className="font-semibold">{n.title}</strong> {n.body}</Notice>)}
-      {s && !w.active && <Notice tone="warn" action={plans}>{t(s.suspended ? "more.suspended" : s.status === "trialing" ? "bill.expired" : "bill.canceled")}</Notice>}
-      {s?.status === "past_due" && w.active && <Notice tone="bad" action={plans}>{t("bill.pastDue")}</Notice>}
+      {s && !w.active && <Notice tone="warn" action={plans}>{t(s.suspended ? "more.suspended" : IS_MOBILE_APP ? "app.ended" : s.status === "trialing" ? "bill.expired" : "bill.canceled")}</Notice>}
+      {s?.status === "past_due" && w.active && <Notice tone="bad" action={plans}>{t(IS_MOBILE_APP ? "app.ended" : "bill.pastDue")}</Notice>}
       {s?.status === "trialing" && w.active && s.trial_ends_at && Date.parse(s.trial_ends_at) - Date.now() < 5 * 864e5 && <Notice action={plans}>{t("bill.trialUntil", { date: new Date(s.trial_ends_at).toLocaleDateString(i18n.language) })}</Notice>}
     </div>
   );

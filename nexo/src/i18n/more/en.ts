@@ -210,5 +210,6 @@ const more = {
     suspended: "This account is suspended. Your records can still be read and exported. Contact us.",
     capacity: "All places are taken at the moment. Please contact us.",
   },
+  app: { plansNote: "Plans cannot be changed in this app.", ended: "Your access has ended. Your records are safe, and you can still read and export them." },
 };
 export default more;

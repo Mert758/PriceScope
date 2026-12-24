@@ -1,3 +1,5 @@
+import { FAILED, saveFile } from "./app";
+
 type Cell = string | number | boolean | null | undefined;
 /** Text that a spreadsheet would run as a formula gets a leading apostrophe. */
 const cell = (v: Cell) => {
@@ -10,9 +12,6 @@ export const toCsv = (header: string[], rows: Cell[][]) => [header, ...rows].map
 
 export function download(name: string, content: string, type = "text/csv") {
   // The byte order mark makes Excel read accents and Arabic correctly.
-  const url = URL.createObjectURL(new Blob([type === "text/csv" ? `\ufeff${content}` : content], { type: `${type};charset=utf-8` }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: name });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  void saveFile(name, new Blob([type === "text/csv" ? `\ufeff${content}` : content], { type: `${type};charset=utf-8` })).catch(() => dispatchEvent(new Event(FAILED)));
 }
 export const fileName = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "nexo";

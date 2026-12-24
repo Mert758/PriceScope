@@ -1,0 +1,69 @@
+{
+  "name": "nexo-desktop",
+  "productName": "NEXO",
+  "version": "1.0.0",
+  "description": "Business analyst for small companies",
+  "repository": "https://github.com/mert758/PriceScope",
+  "author": "NEXO",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.nexobusiness.app",
+    "productName": "NEXO",
+    "artifactName": "NEXO-${version}-${os}-${arch}.${ext}",
+    "files": [
+      "main.mjs",
+      "web/**"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "resetAdHocDarwinSignature": true
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.business",
+      "darkModeSupport": true
+    },
+    "linux": {
+      "target": "dir"
+    }
+  }
+}

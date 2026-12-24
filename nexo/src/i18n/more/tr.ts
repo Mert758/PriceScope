@@ -210,5 +210,6 @@ const more = {
     suspended: "Bu hesap askıya alındı. Kayıtlarınızı okuyabilir ve dışa aktarabilirsiniz. Bizimle iletişime geçin.",
     capacity: "Şu an tüm yerler dolu. Lütfen bizimle iletişime geçin.",
   },
+  app: { plansNote: "Planlar bu uygulamada değiştirilemez.", ended: "Erişim süreniz doldu. Kayıtlarınız güvende; okuyabilir ve dışa aktarabilirsiniz." },
 };
 export default more;
