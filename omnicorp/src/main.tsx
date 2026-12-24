@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { HashRouter } from "react-router-dom";
 import "./index.css";
 import { ThemeProvider } from "./lib/theme.tsx";
-import { ToastProvider } from "./lib/app.tsx";
+import { ToastProvider } from "./lib/toast.tsx";
 
 // Without a database only the website is built. The check is written out so the bundler can drop the application.
 const Root = lazy(() => import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY ? import("./App.tsx").then((m) => ({ default: m.Root })) : import("./office/Site.tsx"));
