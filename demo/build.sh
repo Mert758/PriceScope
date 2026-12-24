@@ -15,7 +15,7 @@ python3 - "$OUT" <<'PY'
 import re, sys
 s = open('web/index.html').read()
 s = re.sub(r'<title>.*?</title>', '<title>PriceScope demo</title>\n<meta name="claude:search" content="Clickable demo of PriceScope, a competitor price tracking program for online shops, with invented example data. Look around the dark holographic command centre, price charts, market map, price decisions and reports, or switch to the website and the admin panel. Also: SaaS dashboard, price monitoring.">\n<meta name="robots" content="noindex">', s, flags=re.S)
-s = re.sub(r'<meta name="description".*?>\n|<meta (property="og|name="twitter)[^>]*>\n|<link rel="canonical"[^>]*>\n|<meta name="robots" content="index[^>]*>\n|<!-- google-site.*?-->\n|<script type="application/ld\+json">.*?</script>\n|<link rel="manifest"[^>]*>\n', '', s, flags=re.S)
+s = re.sub(r'<meta name="description".*?>\n|<meta (property="og|name="twitter)[^>]*>\n|<link rel="canonical"[^>]*>\n|<meta name="robots" content="index[^>]*>\n|<meta name="google-site[^>]*>\n|<script type="application/ld\+json">.*?</script>\n|<link rel="manifest"[^>]*>\n', '', s, flags=re.S)
 s = re.sub(r'<script>/\* the first address.*?</script>\n', '', s)
 s = s.replace(', viewport-fit=cover', '').replace('<script src="admin.js"></script>', '<script src="admin.js"></script>\n<script src="demo.js"></script>')
 a = "try { await PS.api.init(); } catch (e) { console.error(e); }"; assert a in s; s = s.replace(a, a + "\n    await PS.demoStart();")
