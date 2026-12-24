@@ -58,6 +58,9 @@ line. It lives in `src/nexus/` and `src/pages/nexus/`. Light mode stays as it is
 - Stages and times of a command are measured, the activity stream contains only things that happened.
 - Approving a decision creates a task. Nothing is paid, ordered or sent.
 
+The office floor (`src/nexus/office.ts` decides, `office-floor.tsx` draws) shows one small person per department. The people are
+decoration and the page says so; the orange mark and the run to the desk during a command are real.
+
 To add a department: one entry in `departments.ts`, an icon, and its texts in `src/i18n/nexus/`.
 
 ## How it is built
