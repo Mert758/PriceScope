@@ -306,3 +306,8 @@ Site, alan adı için `deploy/build-site.sh` ile derlenir (GitHub Pages ticari s
 6. https://search.google.com/search-console → **Alan** türünde `pricescope.com.tr` ekleyip DNS ile doğrulayın, **Site haritaları** bölümüne `https://pricescope.com.tr/sitemap.xml` yazın.
 7. `web/privacy.html` ve `web/terms.html` içindeki köşeli parantezli alanları doldurun.
 8. Yeni adres açıldıktan sonra eski GitHub adresini yenisine yönlendirin.
+
+## 24. Hata düzeltmeleri (25 Aralık)
+
+Yayın sırası: `supabase db push`, hemen ardından `supabase functions deploy check-prices shopify-webhook store-import`, en son site.
+Fiyat kontrolü bir çalışmada en çok 90 saniye okur; kalan bağlantılar sıradaki çalışmada (15 dakika sonra) devam eder.

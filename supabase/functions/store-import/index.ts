@@ -2,7 +2,7 @@
 // (Shopify /products.json, WooCommerce Store API) and returns name, SKU, price and link.
 // Only signed-in customers whose plan includes store connections may use it; only public https hosts are fetched.
 import { json, preflight } from "../_shared/http.ts";
-import { getAccount, getPricing, planOf, userFrom } from "../_shared/db.ts";
+import { getAccount, orgOf, getPricing, planOf, userFrom } from "../_shared/db.ts";
 import { safeFetch } from "../_shared/fetcher.ts";
 
 const PATH: Record<string, string> = {
@@ -33,7 +33,8 @@ Deno.serve(async (req) => {
   try {
     const user = await userFrom(req);
     if (!user) return json({ error: "unauthorized" }, 401);
-    const acc = await getAccount(user.id);
+    const org = await orgOf(user.id); // team members import into their organisation
+    const acc = org.role === "viewer" ? null : await getAccount(org.id);
     if (!acc || !["trial", "active"].includes(acc.status)) return json({ error: "inactive" }, 403);
     const plan: any = planOf(await getPricing(), acc.plan);
     if (plan?.features?.stores === false) return json({ error: "plan" }, 403);

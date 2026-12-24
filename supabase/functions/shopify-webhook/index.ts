@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
     await admin.from("admin_settings").update({ value: { ...sec, lastHook: new Date().toISOString() } }).eq("key", "shopify");
     if (topic === "refunds/create") {
       const amt = (b.transactions || []).filter((t: any) => t.kind === "refund" && t.status === "success").reduce((a: number, t: any) => a + Number(t.amount || 0), 0);
-      if (amt > 0) { const { error } = await admin.rpc("shopify_refund", { oid: String(b.order_id), amt }); if (error) throw new Error(error.message); }
+      if (amt > 0) { const { error } = await admin.rpc("shopify_refund", { oid: String(b.order_id), amt, rid: String(b.id) }); if (error) throw new Error(error.message); }
       return ok({ received: true });
     }
     if (topic !== "orders/paid") return ok({ ignored: topic });

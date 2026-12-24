@@ -12,14 +12,26 @@ import { fmt, latestByProduct, type HistRow, type Product, type WorkspaceData } 
 import { crossedAverage, evaluate } from "./evaluate.ts";
 
 const EVERY: Record<string, number> = { "15min": 15, hourly: 60, daily: 1440 };
-const CONCURRENCY = 4;
+const CONCURRENCY = 8;
+const BUDGET = { cron: 90_000, manual: 45_000 }; // the platform stops a function after 150 s: finish and store in time, the rest follows in the next run
 
-type Result = { account: string; checked: number; found: number; changes: number; errors: { prod: string; comp: string; error: string }[] };
+type Result = { account: string; checked: number; found: number; changes: number; left: number; errors: { prod: string; comp: string; error: string }[] };
 
-async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
+/** works through the list until it is empty or the time is up; returns how many are left */
+async function pool<T>(items: T[], n: number, until: number, fn: (x: T) => Promise<void>): Promise<number> {
   const q = [...items];
-  await Promise.all(Array.from({ length: Math.min(n, q.length) }, async () => { while (q.length) await fn(q.shift()!); }));
+  await Promise.all(Array.from({ length: Math.min(n, q.length) }, async () => { while (q.length && Date.now() < until) await fn(q.shift()!); }));
+  return q.length;
 }
+/** takes turns between shops, so no shop gets all requests at once */
+export function takeTurns<T>(items: T[], host: (x: T) => string): T[] {
+  const by = new Map<string, T[]>();
+  for (const x of items) { const h = host(x); by.has(h) ? by.get(h)!.push(x) : by.set(h, [x]); }
+  const out: T[] = [], lists = [...by.values()];
+  for (let i = 0; out.length < items.length; i++) for (const l of lists) if (i < l.length) out.push(l[i]);
+  return out;
+}
+const hostOf = (u: string) => { try { return new URL(u).hostname; } catch { return ""; } };
 
 type Status = { status: "ok" | "out" | "gone" | "mismatch" | "error"; error?: string; source?: string; price?: number; cur?: string; ident?: Ident };
 type FxNote = { price: number; cur: string; rate: number; asOf: string; source: string; rateOnly?: boolean };
@@ -48,8 +60,9 @@ async function readPage(url: string): Promise<string> {
   }
 }
 
-async function checkAccount(acc: Account, pr: Pricing, fx: Fx | null): Promise<Result> {
-  const res: Result = { account: acc.id, checked: 0, found: 0, changes: 0, errors: [] };
+/** `all`: every link (the customer asked); otherwise only those not read within the plan's interval */
+async function checkAccount(acc: Account, pr: Pricing, fx: Fx | null, until: number, all: boolean): Promise<Result> {
+  const res: Result = { account: acc.id, checked: 0, found: 0, changes: 0, left: 0, errors: [] };
   const { data: wsRow } = await admin.from("workspaces").select("data,last_digest").eq("account_id", acc.id).maybeSingle();
   const ws = (wsRow?.data || { competitors: [], products: [], rules: {} }) as WorkspaceData;
   ws.rules = ws.rules || {};
@@ -61,19 +74,25 @@ async function checkAccount(acc: Account, pr: Pricing, fx: Fx | null): Promise<R
   const known = new Set((ws.competitors || []).slice(0, plan.competitors || 999).map((c) => c.id));
 
   const last = latestByProduct(await allRows<HistRow>((f, t) => admin.rpc("latest_prices", { aid: acc.id }).order("product_id").range(f, t)));
-  const before = new Map((await allRows<{ product_id: string; cid: string; status: string; price: number | null; cur: string; ok_at: string | null }>((f, t) =>
-    admin.from("link_status").select("product_id,cid,status,price,cur,ok_at").eq("account_id", acc.id).order("product_id").order("cid").range(f, t)))
+  const before = new Map((await allRows<{ product_id: string; cid: string; status: string; price: number | null; cur: string; ok_at: string | null; checked_at: string; url: string | null }>((f, t) =>
+    admin.from("link_status").select("product_id,cid,status,price,cur,ok_at,checked_at,url").eq("account_id", acc.id).order("product_id").order("cid").range(f, t)))
     .map((r) => [r.product_id + "|" + r.cid, r]));
 
   const jobs = products.filter((p) => !p.paused).flatMap((p) => (p.links || []).filter((l) => l.url && known.has(l.cid)).map((l) => ({ p, l })));
+  const age = ({ p, l }: { p: Product; l: { cid: string; url?: string } }) => { const b = before.get(p.id + "|" + l.cid); return !b || (b.url && b.url !== l.url) ? Infinity : Date.now() - new Date(b.checked_at).getTime(); };
+  const every = ((EVERY[plan.freq] ?? 1440) - 1) * 60000;
+  // the longest unread first; between equals the shops take turns
+  const due = takeTurns(jobs.filter((j) => all || age(j) >= every).sort((a, b) => age(b) - age(a) || 0), (j) => hostOf(j.l.url!));
   const found = new Map<string, Record<string, number>>();
   const notes_fx = new Map<string, Record<string, FxNote>>();
   const social = new Map<string, Record<string, Social>>(); // rating / reviews / units sold per competitor
   const status: Record<string, unknown>[] = [];
   const gone: { p: Product; cid: string }[] = [];
-  await pool(jobs, CONCURRENCY, async ({ p, l }) => {
+  const small = new Set<string>(); // only the exchange rate moved a little: no new record because of that
+  res.left = await pool(due, CONCURRENCY, until, async ({ p, l }) => {
     res.checked++;
-    const key = p.id + "|" + l.cid, prev = before.get(key);
+    const key = p.id + "|" + l.cid, was = before.get(key);
+    const prev = was?.url && was.url !== l.url ? undefined : was; // a new address is a new product: nothing to compare with
     let st: Status;
     try {
       const html = await readPage(l.url!);
@@ -93,11 +112,11 @@ async function checkAccount(acc: Account, pr: Pricing, fx: Fx | null): Promise<R
           const old = (last.get(p.id)?.c || {})[l.cid] ?? 0, foreign = pageCur !== myCur;
           // the store's own price didn't move; or no currency is known for the old value yet (stored before conversion existed, or typed in)
           const same = old > 0 && !!prev && Number(prev.price) === r.price && prev.cur === pageCur;
-          const first = foreign && old > 0 && !prev?.cur;
-          if (foreign && same && Math.abs(price - old) / old < 0.01) price = old; // small exchange-rate moves are ignored
-          else if (foreign || (same && price !== old)) { // also when the customer changed the currency of their account
+          const first = foreign && old > 0 && !prev?.cur, moved = !!was && !prev; // moved: the customer entered another address
+          if (foreign && same && Math.abs(price - old) / old < 0.01) small.add(key);
+          if (foreign || (same && price !== old) || (moved && price !== old)) { // also when the customer changed the currency of their account
             const n = notes_fx.get(p.id) || {};
-            n[l.cid] = { price: r.price, cur: pageCur, rate: k, asOf: foreign ? fx!.asOf : "", source: foreign ? fx!.source : "", ...(same || first ? { rateOnly: true } : {}) };
+            n[l.cid] = { price: r.price, cur: pageCur, rate: k, asOf: foreign ? fx!.asOf : "", source: foreign ? fx!.source : "", ...(same || first || moved ? { rateOnly: true } : {}) };
             notes_fx.set(p.id, n); // recorded, but a rateOnly entry never raises an alarm
           }
           const m = found.get(p.id) || {}; m[l.cid] = price; found.set(p.id, m);
@@ -113,7 +132,7 @@ async function checkAccount(acc: Account, pr: Pricing, fx: Fx | null): Promise<R
     if ((st.status === "out" || st.status === "gone") && prev?.status === "ok") gone.push({ p, cid: l.cid });
     const now = new Date().toISOString(), good = st.status === "ok" || st.status === "out";
     status.push({ account_id: acc.id, product_id: p.id, cid: l.cid, status: st.status, error: st.error || "", source: st.source || "",
-      price: st.price ?? prev?.price ?? null, cur: st.cur || prev?.cur || "", ident: st.ident || {}, checked_at: now, ok_at: good ? now : prev?.ok_at ?? null });
+      price: st.price ?? prev?.price ?? null, cur: st.cur || prev?.cur || "", url: l.url, ident: st.ident || {}, checked_at: now, ok_at: good ? now : prev?.ok_at ?? null });
   });
 
   const now = new Date().toISOString();
@@ -121,18 +140,21 @@ async function checkAccount(acc: Account, pr: Pricing, fx: Fx | null): Promise<R
   const notes: Record<string, unknown>[] = [];
   const lines: string[] = [];
   const tell = async (push: boolean, title: string, body: string, tag: string) => { lines.push(body); if (push) await sendPush(acc.id, { title, body, tag }); };
+  const state = new Map(status.map((x) => [x.product_id + "|" + x.cid, x.status as string]));
   for (const p of products) {
     const prev = last.get(p.id);
-    const oldC = (prev?.c || {}) as Record<string, number>;
+    // only competitors that are still linked: a removed one must not stay in the averages
+    const linked = new Set((p.links || []).filter((l) => ws.competitors?.some((c) => c.id === l.cid)).map((l) => l.cid));
+    const oldC = Object.fromEntries(Object.entries((prev?.c || {}) as Record<string, number>).filter(([k]) => linked.has(k)));
     const got = found.get(p.id) || {}, fxn = notes_fx.get(p.id) || {};
     const merged = { ...oldC, ...got };
-    const changed = Object.entries(got).some(([k, v]) => oldC[k] !== v);
+    const changed = Object.entries(got).some(([k, v]) => oldC[k] !== v && !small.has(p.id + "|" + k));
     const stale = !prev || Date.now() - new Date(prev.t).getTime() > 864e5;
     const oldM = ((prev as unknown as { m?: Record<string, Social> })?.m || {}) as Record<string, Social>;
     const gotM = social.get(p.id) || {};
     const mergedM = { ...oldM, ...gotM };
     const socialChanged = JSON.stringify(mergedM) !== JSON.stringify(oldM);
-    if (changed || socialChanged || (stale && Object.keys(got).length)) {
+    if (changed || (stale && socialChanged) || (stale && Object.keys(got).length)) {
       newRows.push({ account_id: acc.id, product_id: p.id, t: now, me: p.me, c: merged, m: mergedM, source: "check", seen: Object.keys(got), fx: Object.keys(fxn).length ? fxn : null });
     }
     if (!prev) continue; // first prices for this product: nothing to compare with yet
@@ -150,7 +172,9 @@ async function checkAccount(acc: Account, pr: Pricing, fx: Fx | null): Promise<R
     }
     // conversion-only moves count as if they had always been there, so only real price changes can cross the average
     const base = { ...oldC, ...Object.fromEntries(Object.entries(got).filter(([k]) => fxn[k]?.rateOnly)) };
-    const avg = ws.rules.aboveAvg ? crossedAverage(p.me, base, merged) : null;
+    // neither do products that are gone or turned out to be something else
+    const live = (c: Record<string, number>) => Object.fromEntries(Object.entries(c).filter(([k]) => !["gone", "mismatch"].includes(state.get(p.id + "|" + k) || before.get(p.id + "|" + k)?.status || "")));
+    const avg = ws.rules.aboveAvg ? crossedAverage(p.me, live(base), live(merged)) : null;
     if (avg != null) {
       notes.push({ account_id: acc.id, ts: now, type: "avg", payload: { prod: p.name, pid: p.id, from: p.me, to: avg } });
       await tell(ws.rules.push !== false, pt(lang, "alarm"), pt(lang, "avg", { prod: p.name, from: fmt(p.me, cur), to: fmt(avg, cur) }), "ps-avg-" + p.id);
@@ -172,7 +196,7 @@ async function checkAccount(acc: Account, pr: Pricing, fx: Fx | null): Promise<R
   if (ws.rules.email && lines.length) await sendEmail(acc.email, "PriceScope: " + pt(lang, "change") + " (" + lines.length + ")", lines.slice(0, 50), lang === "ar" ? "rtl" : "ltr");
 
   // daily summary: how many alerts since the last one
-  const patch: Record<string, unknown> = { last_check: now };
+  const patch: Record<string, unknown> = { last_check: now, check_pending: res.left > 0 };
   const ld = wsRow?.last_digest as string | null;
   if (ws.rules.daily && (!ld || Date.now() - new Date(ld).getTime() >= 24 * 3600e3)) {
     patch.last_digest = now;
@@ -188,6 +212,9 @@ async function checkAccount(acc: Account, pr: Pricing, fx: Fx | null): Promise<R
   await admin.from("workspaces").update(patch).eq("account_id", acc.id);
   return res;
 }
+
+const claim = async (aid: string) => { const { data, error } = await admin.rpc("claim_check", { aid }); if (error) throw new Error(error.message); return data === true; };
+const release = async (aid: string) => { await admin.from("workspaces").update({ check_started: null }).eq("account_id", aid); };
 
 /** one line per run in monitor_runs, so the admin panel can show whether monitoring really works */
 const logRun = async (kind: string, started: string, rs: Result[], failed = 0) => {
@@ -212,20 +239,24 @@ Deno.serve(async (req) => {
     }
     if (isCron) {
       const { error: xe } = await admin.rpc("shopify_expire"); if (xe) console.error("shopify_expire", xe.message); // unpaid Shopify subscriptions
-      const { data: accs } = await admin.from("accounts").select("*").in("status", ["trial", "active"]);
-      const { data: wss } = await admin.from("workspaces").select("account_id,last_check");
-      const lastCheck = new Map((wss || []).map((w) => [w.account_id as string, w.last_check as string | null]));
-      const due = ((accs || []) as Account[]).filter((a) => {
+      const until = Date.now() + BUDGET.cron;
+      const accs = await allRows<Account>((f, t) => admin.from("accounts").select("*").in("status", ["trial", "active"]).order("id").range(f, t));
+      const wss = await allRows<{ account_id: string; last_check: string | null; check_pending: boolean }>((f, t) => admin.from("workspaces").select("account_id,last_check,check_pending").order("account_id").range(f, t));
+      const lastCheck = new Map(wss.map((w) => [w.account_id, w.last_check])), pending = new Set(wss.filter((w) => w.check_pending).map((w) => w.account_id));
+      const due = accs.filter((a) => {
         if (!isActive(a) || !lastCheck.has(a.id)) return false;
         const every = EVERY[planOf(pr, a.plan).freq] ?? 1440;
         const lc = lastCheck.get(a.id);
-        return !lc || Date.now() - new Date(lc).getTime() >= (every - 1) * 60000;
-      });
+        return !lc || pending.has(a.id) || Date.now() - new Date(lc).getTime() >= (every - 1) * 60000;
+      }).sort((a, b) => (Date.parse(lastCheck.get(a.id) || "") || 0) - (Date.parse(lastCheck.get(b.id) || "") || 0)); // the longest waiting first
       const results: Result[] = [], fx = await getFx();
       let failed = 0;
       for (const a of due) {
-        try { results.push(await checkAccount(a, pr, fx)); }
+        if (Date.now() >= until) break; // the others are still due in the next run
+        if (!(await claim(a.id))) continue;
+        try { results.push(await checkAccount(a, pr, fx, until, false)); }
         catch (e) { failed++; console.error("account", a.id, e); }
+        finally { await release(a.id); }
       }
       if (due.length) await logRun("schedule", started, results, failed);
       await admin.from("monitor_runs").delete().lt("started_at", new Date(Date.now() - 90 * 864e5).toISOString());
@@ -243,9 +274,12 @@ Deno.serve(async (req) => {
     if (!acc || !isActive(acc)) return json({ error: "subscription_required" }, 402);
     const { data: w } = await admin.from("workspaces").select("last_check").eq("account_id", acc.id).maybeSingle();
     if (w?.last_check && Date.now() - new Date(w.last_check).getTime() < 60000) return json({ error: "too_soon" }, 429);
-    const r = await checkAccount(acc, pr, await getFx());
-    await logRun("manual", started, [r]);
-    return json(r);
+    if (!(await claim(acc.id))) return json({ error: "too_soon" }, 429); // the scheduled check is working on it right now
+    try {
+      const r = await checkAccount(acc, pr, await getFx(), Date.now() + BUDGET.manual, true);
+      await logRun("manual", started, [r]);
+      return json(r);
+    } finally { await release(acc.id); }
   } catch (e) {
     console.error(e);
     return json({ error: (e as Error).message }, 500);

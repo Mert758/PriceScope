@@ -334,6 +334,7 @@ window.PS = window.PS || {};
         setItem: (k, v) => { try{ const keep = PS.remember(); (keep ? localStorage : sessionStorage).setItem(k, v); (keep ? sessionStorage : localStorage).removeItem(k); }catch{} },
         removeItem: k => { try{ localStorage.removeItem(k); sessionStorage.removeItem(k); }catch{} }
       };
+      if (/[#&]error=/.test(location.hash)){ history.replaceState(null, '', location.pathname + '#login'); setTimeout(() => PS.toast(PS.t('x.linkOld')), 600); }   // an e-mail link that is too old
       PS.recovery = /type=recovery/.test(location.hash + location.search);   // came back from a "reset password" e-mail
       sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage } });
       sess = (await sb.auth.getSession()).data.session;

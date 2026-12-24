@@ -39,7 +39,9 @@
   /* only real web addresses (http / https) are kept for competitors and product links */
   const okUrl = v => { try{ const u = new URL(String(v).trim()); return /^https?:$/.test(u.protocol) && u.hostname.includes('.'); }catch{ return false; } };
   const compName = id => ws.competitors.find(c => c.id === id)?.name || '?';
-  const prices = p => p.links.filter(l => l.price > 0 && ws.competitors.find(c => c.id === l.cid));
+  /* a page that shows another product, or no longer exists, is not a competing offer: its last price is not compared */
+  const offer = (p, l) => l.force || !['mismatch', 'gone'].includes(ws.status?.[p.id + '|' + l.cid]?.status);
+  const prices = p => p.links.filter(l => l.price > 0 && ws.competitors.find(c => c.id === l.cid) && offer(p, l));
   const lowest = p => { const ps = prices(p).map(l => l.price); return ps.length ? Math.min(...ps) : null; };
   const highest = p => { const ps = prices(p).map(l => l.price); return ps.length ? Math.max(...ps) : null; };
   const position = p => {
@@ -305,7 +307,7 @@
       let added = 0, updated = 0, full = false;
       for (const it of items){
         const key = fold(it.sku || it.name), ex = ws.products.find(p => fold(p.sku || p.name) === key);
-        if (ex){ if (it.price > 0 && ex.me !== it.price){ ex.me = it.price; ex.hist.push({ t: Date.now(), me: ex.me, c: {} }); updated++; } continue; }
+        if (ex){ if (it.price > 0 && ex.me !== it.price){ ex.me = it.price; ex.hist.push({ t: Date.now(), me: ex.me, c: Object.fromEntries(prices(ex).map(l => [l.cid, l.price])) }); updated++; } continue; }
         if (have.has(key)) continue;
         if (ws.products.length >= lim){ full = true; break; }
         ws.products.push({ id: PS.uid('p'), cat: '', hist: [{ t: Date.now(), me: it.price, c: {} }], name: it.name.slice(0, 120), sku: (it.sku || '').slice(0, 60), me: it.price, cost: 0, margin: 20, links: [], alarm: null, src: x.id, url: it.url });
@@ -430,7 +432,7 @@ Goal / notes: ${f.goal || '-'}`;
         <label for="cpPlan">${t('co.plan')}</label><select id="cpPlan" name="plan">${pr.plans.map(x => `<option value="${x.id}" ${x.id === planOf().id ? 'selected' : ''}>${t('plan.' + x.id)} — ${PS.shop.planText(x) || `${PS.money(x.monthly, pr.currency)} ${t('plan.perMonth')} / ${PS.money(PS.yearPrice(x), pr.currency)} ${t('plan.perYear')}`}</option>`).join('')}</select>
         <label for="cpCycle">${t('cycle')}</label><select id="cpCycle" name="cycle"><option value="monthly" ${acc.cycle === 'monthly' ? 'selected' : ''}>${t('cycle.monthly')}</option>${PS.shop.monthlyOnly() ? '' : `<option value="yearly" ${acc.cycle === 'yearly' ? 'selected' : ''}>${t('cycle.yearlySave', {n: PS.maxSave(pr)})}</option>`}</select>
         <button class="btn p" type="submit" style="margin-top:12px">${t('bill.apply')}</button>
-        <p class="tiny mut" style="margin:8px 0 0">${PS.shopifyOn(PS.payCfg) ? t('s.coNote') : PS.api.live ? t('bill.liveNote') : t('co.payTest')}</p>
+        <p class="tiny mut" style="margin:8px 0 0">${PS.shopifyOn(PS.payCfg) ? t('s.coNote') : PS.api.live ? (PS.paddleActive(PS.payCfg) || acc.stripe ? t('bill.liveNote') : '') : t('co.payTest')}</p>
         ${acc.stripe ? `<button class="btn sm" type="button" id="portal" style="margin-top:8px">${t('bill.portal')}</button>` : ''}
       </form>`}
       ${can('ai') ? `<div class="card">${PS.geminiKey() ? `<h3 style="margin-top:0">${t('gm.h')}</h3><p class="small">✓ ${t('gm.connected', {m: esc(PS.geminiModel())})}</p><p class="tiny mut">${t('gm.safe')}</p><div class="row" style="gap:8px"><button class="btn sm" data-gmchange>${t('gm.change')}</button><button class="btn sm" data-gmdel2>${t('gm.del')}</button></div>` : gmSetup()}</div>` : ''}
@@ -508,8 +510,11 @@ Goal / notes: ${f.goal || '-'}`;
   };
 
   /* ---------- draw + bind ---------- */
+  let held = null;
   const draw = () => {
-    if (!V[tab] || !PS.hud.tabs(TABS).some(x => x[0] === tab)) tab = 'dash';   // some pages exist in dark mode only
+    // some pages exist in dark mode only: show the dashboard in light mode, and come back when it is dark again
+    const has = k => V[k] && PS.hud.tabs(TABS).some(x => x[0] === k);
+    if (!has(tab)){ held = tab; tab = 'dash'; } else if (held && tab === 'dash' && has(held)){ tab = held; held = null; } else if (tab !== 'dash') held = null;
     PS.ls.set('tab', tab);
     const keepAgent = document.getElementById('agentBox')?.firstChild;
     root().innerHTML = shell(V[tab] ? V[tab]() : V.dash());
@@ -557,7 +562,7 @@ Goal / notes: ${f.goal || '-'}`;
       if (!(await PS.confirm(t('delete') + ': ' + (x.name || x.url), t('ms.rmQ')))) return;
       ws.stores = ws.stores.filter(y => y !== x); await save(); draw(); }));
     el.querySelectorAll('[data-msimp]').forEach(b => b.addEventListener('click', () => { const x = (ws.stores || []).find(y => y.id === b.dataset.msimp); if (x) msImport(x, b); }));
-    el.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; PS.app.reset(); draw(); el.querySelector('#main')?.scrollIntoView?.(); }));
+    el.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; held = null; PS.app.reset(); draw(); el.querySelector('#main')?.scrollIntoView?.(); }));
     el.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.goto; draw(); }));
     bindRows(el);
     el.querySelector('#addProd')?.addEventListener('click', () => editProduct(null));
