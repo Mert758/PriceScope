@@ -16,6 +16,23 @@ npm run dev
 
 Open http://127.0.0.1:5173/demo. The demo is a fictional restaurant and needs no account, database or key.
 
+## Publishing
+
+`npm run build:pages` builds the app for https://mert758.github.io/PriceScope/revenueos/. The workflow `.github/workflows/pages.yml`
+does this next to PriceScope on every push to `main`. The database is the Supabase project `revenueos` (`yyihqblbiipwvbvsowlg`).
+`tests/e2e/smoke.mjs` checks an installation by hand: it opens a throwaway account, uses it and deletes it (`BASE_URL=... node tests/e2e/smoke.mjs`).
+
+## Dark mode: NEXUS
+
+Dark mode replaces the interface with a command centre: an AI core, 20 departments, a decision centre, tasks and one command
+line. It lives in `src/nexus/` and `src/pages/nexus/`. Light mode stays as it is. Rules it follows:
+
+- A department is a lens on the business's own records (`src/nexus/departments.ts`). Four have no data source and say so.
+- Stages and times of a command are measured, the activity stream contains only things that happened.
+- Approving a decision creates a task. Nothing is paid, ordered or sent.
+
+To add a department: one entry in `departments.ts`, an icon, and its texts in `src/i18n/nexus/`.
+
 ## How it is built
 
 | Folder | Content |
@@ -36,7 +53,8 @@ the data it used. Without a model, the built-in analyst answers a fixed set of t
 |---|---|---|
 | Demo, all analysis pages, import, reports | works | nothing |
 | Accounts, saved data, admin panel | sign-up page explains that it is not connected | Supabase project |
-| E-mails for confirmation and password reset | Supabase sends only a few per hour | an SMTP provider in Supabase |
+| E-mails for password reset | Supabase delivers only to the project's own team | an SMTP provider in Supabase |
+| Confirmed e-mail addresses at sign-up | accounts open at once, marked as unchecked | SMTP, then the secret `EMAIL_CONFIRMATION=on` |
 | AI analyst with a language model | built-in analysis answers | Anthropic API key |
 | Paid plans | trial works, buttons are disabled with an explanation | Stripe account |
 
@@ -89,7 +107,7 @@ reviewed, enter the company details, and arrange database backups.
 
 ```bash
 npm test                 # calculations, import, translations
-npm run test:e2e         # the demo in a real browser (needs npm run dev, and: npm i -D playwright)
+npm run test:e2e         # the demo and the command centre in a real browser (needs npm run dev, and: npm i -D playwright)
 npm run db:start         # local Supabase, needs Docker
 npm run test:backend     # access rules, database, server functions
 npm run test:e2e:live    # sign-up to account deletion against the local stack
@@ -106,4 +124,5 @@ Anthropic and Stripe are replaced by stand-ins in the tests, so a first run with
   data sets need aggregation in the database.
 - The plan decides which analysis pages are shown. AI allowance, PDF import, history length, number of businesses and
   write access are also enforced by the server.
-- Invitations to a team are not e-mailed; the invited person sees them after logging in.
+- Invitations to a team are not e-mailed; the inviter passes on a link.
+- Voice input uses the browser's speech recognition, which may send audio to the browser's maker.

@@ -1,4 +1,4 @@
-# Publishes the website (the web/ folder) to GitHub Pages on every push to main.
+# Publishes PriceScope (the web/ folder) and RevenueOS (/revenueos/) to GitHub Pages on every push to main.
 name: Publish website
 on:
   push:
@@ -22,6 +22,13 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
+      # RevenueOS is built into web/revenueos and published next to PriceScope.
+      # If its build fails, nothing is published and the live site stays as it is.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci && npm run build:pages
+        working-directory: revenueos
       - uses: actions/upload-pages-artifact@v4
         with:
           path: web

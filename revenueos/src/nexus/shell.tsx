@@ -40,8 +40,8 @@ function Notifications() {
 
 const KEY = "revenueos.nav";
 export function NexusShell({ switcher }: { switcher?: ReactNode }) {
-  const { t } = useTranslation(), w = useWorkspace(), { profile } = useSession(), { attempt } = useFeedback(), nav = useNavigate(), { pathname } = useLocation();
-  const [slim, setSlim] = useState(localStorage.getItem(KEY) === "slim"), [drawer, setDrawer] = useState(false), home = pathname.replace(/\/$/, "") === w.base, analyst = pathname.endsWith("/analyst");
+  const { t } = useTranslation(), w = useWorkspace(), { profile } = useSession(), { attempt } = useFeedback(), nav = useNavigate(), path = useLocation().pathname, pathname = path.replace(/\/$/, "");
+  const [slim, setSlim] = useState(localStorage.getItem(KEY) === "slim"), [drawer, setDrawer] = useState(false), home = pathname === w.base, analyst = pathname.endsWith("/analyst");
   useEffect(() => { setDrawer(false); window.scrollTo(0, 0); }, [pathname]);
   const { open } = useCommander();
   const link = (to: string, label: string, Icon: LucideIcon | null, extra?: ReactNode) => <NavLink key={to || "home"} to={`${w.base}${to && `/${to}`}`} end={!to} title={slim && !drawer ? label : undefined} className={({ isActive }) => cx("nx-nav", isActive && "nx-active", !Icon && "ps-10 text-sm")}>{Icon && <Icon size={19} aria-hidden className="shrink-0" />}<span className={cx("truncate", slim && !drawer && Icon && "lg:sr-only")}>{label}</span>{extra}</NavLink>;

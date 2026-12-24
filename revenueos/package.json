@@ -14,7 +14,8 @@
     "test:backend": "node tests/backend/run.mjs",
     "db:stop": "supabase stop",
     "test:e2e": "node tests/e2e/demo.mjs && node tests/e2e/nexus.mjs",
-    "test:e2e:live": "node tests/e2e/live.mjs"
+    "test:e2e:live": "node tests/e2e/live.mjs",
+    "build:pages": "BASE_PATH=/PriceScope/revenueos/ npm run build && node scripts/pages.mjs"
   },
   "dependencies": {
     "@fontsource-variable/ibm-plex-sans": "^5.3.1",

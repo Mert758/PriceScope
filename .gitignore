@@ -1,7 +1,10 @@
 node_modules/
 .env
 .env.*
+!revenueos/.env.example
+!revenueos/.env.production
 *.log
 .DS_Store
 supabase/.temp/
 supabase/.branches/
+web/revenueos/

@@ -10,24 +10,22 @@ npm run dev
 
 Tarayıcıda http://127.0.0.1:5173/demo adresini açın.
 
-## Yayına alma
+## Canlı sistem
 
-1. **Supabase**: PriceScope'tan ayrı, yeni bir proje açın. Ardından:
-   ```bash
-   npx supabase login
-   npx supabase link --project-ref PROJE-REF
-   npx supabase db push
-   npx supabase functions deploy
-   ```
-2. **Giriş ayarları** (Supabase paneli, Authentication): site adresinizi ve `https://alan-adiniz/**` yönlendirmesini girin, "Confirm email" açık kalsın, en kısa parola 10 olsun. E-postalar için bir SMTP sağlayıcısı ekleyin; Supabase kendi başına saatte yalnızca birkaç e-posta gönderir.
-3. **Web sitesi**: `.env.example` dosyasını `.env.production.local` olarak kopyalayıp doldurun, `npm run build` çalıştırın, `dist/` klasörünü Vercel, Netlify veya Cloudflare Pages'e yükleyin.
-4. **Yönetici olun**: Kendi sitenizde kaydolun, sonra Supabase SQL Editor'da çalıştırın:
+- Adres: https://mert758.github.io/PriceScope/revenueos/ (`main` dalına her gönderimde PriceScope ile birlikte yayınlanır)
+- Veritabanı: Supabase'te `revenueos` projesi (PriceScope'tan ayrı). Tablolar ve dört sunucu fonksiyonu kurulu.
+
+## Sizin yapmanız gerekenler
+
+1. **Yönetici olun**: Sitede kaydolun, sonra Supabase'te `revenueos` projesinin SQL Editor'ünde çalıştırın:
    ```sql
    update public.users set platform_role = 'admin' where email = 'siz@ornek.com';
    ```
-   Yönetim paneli: `/admin`
-5. **Yapay zekâ (sonra)**: `npx supabase secrets set ANTHROPIC_API_KEY=...`. Anahtar yokken yerleşik analiz yanıt verir ve bunu açıkça söyler.
-6. **Ödeme (en son)**: `npx supabase secrets set SITE_URL=... STRIPE_SECRET_KEY=... STRIPE_WEBHOOK_SECRET=...`. Webhook ayrıntıları README'de. Önce Stripe test anahtarlarıyla deneyin.
+   Yönetim paneli: https://mert758.github.io/PriceScope/revenueos/admin
+2. **Parola sıfırlama e-postaları**: Supabase, Authentication, URL Configuration bölümünde Site URL olarak `https://mert758.github.io/PriceScope/revenueos/`, Redirect URLs olarak `https://mert758.github.io/PriceScope/revenueos/**` girin. Başkalarına e-posta gidebilmesi için ayrıca bir SMTP sağlayıcısı ekleyin.
+3. **E-posta onayı (isteğe bağlı)**: SMTP çalışınca Edge Functions, Secrets bölümüne `EMAIL_CONFIRMATION` = `on` ekleyin. O zamana kadar hesaplar onaysız açılır.
+4. **Yapay zekâ (sonra)**: Aynı yere `ANTHROPIC_API_KEY` ekleyin. Anahtar yokken yerleşik analiz yanıt verir ve bunu açıkça söyler.
+5. **Ödeme (en son)**: `SITE_URL` (`https://mert758.github.io/PriceScope/revenueos`), `STRIPE_SECRET_KEY` ve `STRIPE_WEBHOOK_SECRET` ekleyin. Webhook ayrıntıları README'de. Önce Stripe test anahtarlarıyla deneyin.
 
 Gizli anahtarları asla web sitesi dosyalarına veya sohbete yazmayın.
 
