@@ -1,6 +1,6 @@
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
-import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
+import { Capacitor, SystemBars, SystemBarsStyle, registerPlugin } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 
@@ -43,7 +43,12 @@ export async function openFile(find: () => Promise<string | undefined>) {
 }
 export const FAILED = "nexo:failed";
 
-export function matchSystemBars(dark: boolean) { if (IS_MOBILE_APP) void SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => undefined); }
+const Bars = registerPlugin<{ color(o: { color: string }): Promise<void> }>("NexoBars");
+export function matchSystemBars(dark: boolean) {
+  if (!IS_MOBILE_APP) return;
+  void SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => undefined);
+  if (PLATFORM === "android") void Bars.color({ color: dark ? "#05080d" : "#f7f8fa" }).catch(() => undefined);
+}
 
 export function startApp() {
   if (!IS_APP) return;

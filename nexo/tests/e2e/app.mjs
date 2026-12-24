@@ -57,13 +57,21 @@ await step("plans", async () => {
 });
 await step("every page fits the window", async () => {
   for (const p of ["", "overview", "analyst", "recommendations", "products", "customers", "cashflow", "reports", "sales", "expenses", "projects", "departments", "departments/marketing", "settings/ai", "help"]) { await go(`/demo/${p}`); ok(`width of ${p}`, (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 1); }
-  if (!desktop) ok("the header is below the status bar", (await page.evaluate(() => document.querySelector("header.sticky").getBoundingClientRect().top)) > 10);
+});
+if (page.device) await step("the status bar matches the theme and covers nothing", async () => {
+  // A newer WebView leaves the room in the page, an older one ends below the bar.
+  const [top, height] = await page.evaluate(() => [document.querySelector("header.sticky").getBoundingClientRect().top, innerHeight * devicePixelRatio]), png = await page.device.screenshot();
+  ok("room for the status bar", top > 10 || height < png.readUInt32BE(20) - 40, `${top} ${height} ${png.readUInt32BE(20)}`);
+  const light = async (b) => page.evaluate(async (x) => { const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${x}`)).blob()), c = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d"); c.drawImage(i, -i.width / 2, -6); return c.getImageData(0, 0, 1, 1).data[1]; }, b.toString("base64"));
+  ok("dark bar in the dark theme", (await light(png)) < 70, String(await light(png)));
+  await page.getByRole("button", { name: "Light", exact: true }).click(); await page.waitForTimeout(1200); const day = await page.device.screenshot();
+  ok("light bar in the light theme", (await light(day)) > 200, String(await light(day))); await shot("6-light"); await page.getByRole("button", { name: "Dark", exact: true }).click(); await page.waitForTimeout(600);
 });
 await step("the server answers inside the app", async () => {
   await go("/login"); await page.getByLabel("E-mail").fill("nobody@example.com"); await page.getByLabel("Password", { exact: true }).fill("not the password"); await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.getByText("E-mail or password is not correct").waitFor(); await shot("5-login");
 });
-if (page.device) await step("the back button goes back and never closes the app halfway", async () => { await go("/demo/sales"); await go("/demo/expenses"); await page.device.input.press("Back"); await page.waitForTimeout(1000); ok("one page back", page.url().endsWith("/demo/sales"), page.url()); });
+if (page.device) await step("the back button goes back and never closes the app halfway", async () => { await go("/demo/sales"); await go("/demo/expenses"); await page.device.shell("input keyevent 4"); await page.waitForTimeout(1000); ok("one page back", page.url().endsWith("/demo/sales"), page.url()); });
 if (desktop) await step("the page has no access to the computer", async () => { ok("no Node", await page.evaluate(() => typeof require === "undefined" && typeof process === "undefined")); ok("no foreign script", await page.evaluate(() => new Promise((r) => { const s = document.createElement("script"); s.src = "https://example.com/x.js"; s.onload = () => r(false); s.onerror = () => r(true); document.head.append(s); }))); problems.length = 0; });
 console.log(failed ? `app: ${failed} failed` : "app: all steps passed");
 await close?.(); process.exit(failed ? 1 : 0);

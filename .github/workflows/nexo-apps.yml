@@ -124,22 +124,30 @@ jobs:
         run: cd ios/App && xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO -quiet build
       - name: Build for the simulator
         run: cd ios/App && xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
-      - name: Open the app on an iPhone
+      - name: Start an iPhone
+        timeout-minutes: 12
         run: |
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name'] and 'Pro' in x['name']][-1])")
-          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b >/dev/null
+          xcrun simctl list runtimes
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1])")
+          echo "ID=$ID" >> "$GITHUB_ENV"; xcrun simctl list devices | grep "$ID"
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+      - name: Open the app on an iPhone
+        timeout-minutes: 12
+        run: |
+          limit() { perl -e 'alarm shift; exec @ARGV' "$@"; } # a hanging simulator command must not hang the run
           APP=$(ls -d ios/App/build/Build/Products/Debug-iphonesimulator/App.app)
           look() { # page, name: the simulator cannot be clicked from here, so the test copy of the app starts on a given page
+            echo "$(date +%T) $2"
             sed "s#<head>#<head><script>try{localStorage.setItem('nexo.lang','tr');localStorage.setItem('nexo.theme','dark');history.replaceState(null,'','$1')}catch{}</script>#" dist/index.html > "$APP/public/index.html"
-            xcrun simctl terminate "$ID" com.nexobusiness.app 2>/dev/null || true
-            xcrun simctl install "$ID" "$APP"; PID=$(xcrun simctl launch "$ID" com.nexobusiness.app | awk '{print $2}'); sleep 14
+            limit 30 xcrun simctl terminate "$ID" com.nexobusiness.app >/dev/null 2>&1 || true
+            limit 120 xcrun simctl install "$ID" "$APP"; PID=$(limit 90 xcrun simctl launch "$ID" com.nexobusiness.app | awk '{print $2}'); echo "process $PID"; sleep ${3:-12}
             kill -0 "$PID" || { echo "the app ended by itself"; exit 1; }
-            xcrun simctl io "$ID" screenshot "shots/$2.png" >/dev/null
+            limit 60 xcrun simctl io "$ID" screenshot "shots/$2.png"
           }
-          look / 1-welcome; look /demo 2-demo; look /demo/settings/billing 3-plans; look /login 4-login; look /demo/financials 5-financials
+          look / 1-welcome 40; look /demo 2-demo; look /demo/settings/billing 3-plans; look /login 4-login; look /demo/financials 5-financials
       - name: Pictures for the log
         if: always()
-        run: for f in shots/*.png; do sips -Z 640 -s format jpeg -s formatOptions 55 "$f" --out /tmp/x.jpg >/dev/null; echo "PIC $(basename $f) $(base64 -i /tmp/x.jpg | tr -d '\n')"; done
+        run: for f in $(ls shots/*.png 2>/dev/null); do sips -Z 640 -s format jpeg -s formatOptions 55 "$f" --out /tmp/x.jpg >/dev/null; echo "PIC $(basename $f) $(base64 -i /tmp/x.jpg | tr -d '\n')"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screens-iOS, path: nexo/shots }

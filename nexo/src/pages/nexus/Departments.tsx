@@ -24,8 +24,8 @@ export default function Departments() {
   return (
     <>
       <PageHead title={t("nx.nav.departments")} sub={t("nx.mapNote")}><SearchBox value={q} onChange={setQ} label={t("nx.searchDept")} /></PageHead>
-      <div className="hidden gap-5 lg:grid xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="relative aspect-[16/11] min-h-[560px] w-full" onPointerLeave={() => setFocus(null)}>
+      <div className="hidden grid-cols-1 gap-5 lg:grid xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="relative aspect-[16/11] w-full xl:min-h-[560px]" onPointerLeave={() => setFocus(null)}>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full" aria-hidden>
             {DEPARTMENTS.map((d) => { const a = AT[d.id], on = focus === d.id || running.includes(d.id); return <line key={d.id} x1="50" y1="50" x2={a.x} y2={a.y} vectorEffect="non-scaling-stroke" className={cx("nx-link", on && "nx-flow")} strokeOpacity={on ? 0.9 : of(d.id)?.status === "standby" ? 0.08 : 0.2} />; })}
             {DEPARTMENTS.flatMap((d) => d.links.map((l) => <line key={`${d.id}-${l}`} x1={AT[d.id].x} y1={AT[d.id].y} x2={AT[l].x} y2={AT[l].y} vectorEffect="non-scaling-stroke" className="nx-link nx-side-link" strokeOpacity={focus === d.id || focus === l ? 0.85 : 0.1} />))}
