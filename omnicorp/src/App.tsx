@@ -17,7 +17,7 @@ import { CommandCenter, CommandDetail } from "./pages/Commands.tsx";
 import { Onboarding } from "./pages/Onboarding.tsx";
 import { Overview } from "./pages/Overview.tsx";
 const Departments = lazy(() => import("./pages/Departments.tsx")), Department = lazy(() => import("./pages/Department.tsx")), Tasks = lazy(() => import("./pages/Tasks.tsx")), Projects = lazy(() => import("./pages/Projects.tsx"));
-const Admin = lazy(() => import("./pages/Admin.tsx")), PlanPage = lazy(() => import("./pages/Plan.tsx"));
+const CompanyPage = lazy(() => import("./pages/CompanyPage.tsx")), Admin = lazy(() => import("./pages/Admin.tsx")), PlanPage = lazy(() => import("./pages/Plan.tsx"));
 const Site = lazy(() => import("./office/Site.tsx")), OfficePage = lazy(() => import("./nexus/OfficePage.tsx"));
 const CompanyMap = lazy(() => import("./nexus/CompanyMap.tsx")), DecisionCenter = lazy(() => import("./nexus/DecisionCenter.tsx")), Intelligence = lazy(() => import("./nexus/Intelligence.tsx")), Assistant = lazy(() => import("./nexus/Assistant.tsx"));
 const Knowledge = lazy(() => import("./pages/Knowledge.tsx")), Reports = lazy(() => import("./pages/Reports.tsx")), ReportPage = lazy(() => import("./pages/ReportPage.tsx")), Approvals = lazy(() => import("./pages/Approvals.tsx"));
@@ -31,7 +31,7 @@ export function Root() {
     return () => data.subscription.unsubscribe();
   }, [q]);
   if (session === undefined) return <div className="p-10"><Loading what="your account" /></div>;
-  if (!session) return path === "/login" || recovery ? <Auth /> : <Suspense fallback={null}><Site /></Suspense>;
+  if (!session) return path === "/login" || path === "/admin" || recovery ? <Auth admin={path === "/admin"} /> : <Suspense fallback={null}><Site /></Suspense>;
   if (recovery) return <NewPassword done={() => setRecovery(false)} />;
   return <Companies session={session} />;
 }
@@ -58,11 +58,11 @@ function Companies({ session }: { session: Session }) {
   return <AppProvider value={value} key={id}>{(first || touring) && <Tour steps={dark ? APP_TOUR : LIGHT_TOUR} onEnd={() => void endTour()} />}<Routes><Route element={dark ? <NexusShell /> : <Shell />}>
     <Route index element={dark ? <NexusHome /> : <Overview />} /><Route path="assistant" element={dark ? <Assistant /> : <Navigate to="/command" replace />} /><Route path="office" element={dark ? <OfficePage /> : <Navigate to="/departments" replace />} /><Route path="analytics" element={dark ? <Intelligence /> : <Navigate to="/" replace />} /><Route path="command" element={<CommandCenter />} /><Route path="commands/:id" element={<CommandDetail />} /><Route path="departments" element={dark ? <CompanyMap /> : <Departments />} /><Route path="departments/:slug" element={<Department />} />
     <Route path="tasks" element={<Tasks />} /><Route path="tasks/:id" element={<Tasks />} /><Route path="projects" element={<Projects />} /><Route path="projects/:id" element={<Projects />} /><Route path="knowledge" element={<Knowledge />} /><Route path="reports" element={<Reports />} /><Route path="reports/:id" element={<ReportPage />} />
-    <Route path="plan" element={<PlanPage />} /><Route path="approvals" element={dark ? <DecisionCenter /> : <Approvals />} /><Route path="activity" element={<Activity />} /><Route path="ai" element={<AiSettings />} /><Route path="settings" element={<CompanySettings />} /><Route path="*" element={<Navigate to="/" replace />} />
+    <Route path="company" element={<CompanyPage />} /><Route path="plan" element={<PlanPage />} /><Route path="approvals" element={dark ? <DecisionCenter /> : <Approvals />} /><Route path="activity" element={<Activity />} /><Route path="ai" element={<AiSettings />} /><Route path="settings" element={<CompanySettings />} /><Route path="*" element={<Navigate to="/" replace />} />
   </Route></Routes></AppProvider>;
 }
 
-const NAV = [["/", "Overview"], ["/command", "Command center"], ["/departments", "Departments"], ["/tasks", "Tasks"], ["/projects", "Projects"], ["/knowledge", "Company knowledge"], ["/reports", "Reports"], ["/approvals", "Approvals"], ["/activity", "Activity logs"], ["/ai", "AI settings"], ["/settings", "Company settings"], ["/plan", "Plan and payment"]];
+const NAV = [["/", "Overview"], ["/company", "Company status"], ["/command", "Command center"], ["/departments", "Departments"], ["/tasks", "Tasks"], ["/projects", "Projects"], ["/knowledge", "Company knowledge"], ["/reports", "Reports"], ["/approvals", "Approvals"], ["/activity", "Activity logs"], ["/ai", "AI settings"], ["/settings", "Company settings"], ["/plan", "Plan and payment"]];
 function Shell() {
   const { company, companies, switchCompany, user, role } = useApp(), admin = useAccount(), [open, setOpen] = useState(false), loc = useLocation();
   const pending = useRows<{ id: string }[]>(["approvals", "count"], (c) => supabase.from("approvals").select("id").eq("company_id", c).eq("status", "pending"), { every: 15000 });

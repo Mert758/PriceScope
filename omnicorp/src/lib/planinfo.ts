@@ -1,0 +1,3 @@
+export interface PlanContent { companies: number; members: number; commands: number; own_ai: boolean }
+export const PLAN: Record<string, string> = { starter: "Starter", pro: "Pro", business: "Business" };
+export function planLines(p: PlanContent, tr: boolean): string[] { const n = (x: number) => new Intl.NumberFormat(tr ? "tr" : "en").format(x); return tr ? [`${n(p.companies)} şirket`, `Şirket başına ${n(p.members)} kişi`, `Ayda ${n(p.commands)} komut`, "20 departmanın tamamı", ...(p.own_ai ? ["Kendi yapay zekâ hesaplarınız"] : [])] : [`${n(p.companies)} ${p.companies === 1 ? "company" : "companies"}`, `${n(p.members)} people per company`, `${n(p.commands)} commands a month`, "All 20 departments", ...(p.own_ai ? ["Your own AI accounts"] : [])]; }

@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "build:site": "tsc --noEmit && VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= vite build --outDir dist-site",
     "typecheck": "tsc --noEmit",
-    "test": "node --import ./tests/alias.mjs --test tests/engine.test.ts tests/office.test.ts tests/jobs.test.ts tests/fuzz.test.ts",
+    "test": "node --import ./tests/alias.mjs --test tests/engine.test.ts tests/office.test.ts tests/jobs.test.ts tests/fuzz.test.ts tests/status.test.ts",
     "db:start": "supabase start -x studio,imgproxy,logflare,vector,supavisor,realtime,postgres-meta",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",

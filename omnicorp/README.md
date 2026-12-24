@@ -29,6 +29,10 @@ Sesli komut tarayıcının kendi konuşma tanımasını kullanır (Chrome, Edge,
 
 ## Web sitesi
 
+Sayfalar: ana sayfa (`#/`), şirket durumu (`#/status`), giriş (`#/login`), yönetici girişi (`#/admin`), gizlilik (`#/privacy`), koşullar (`#/terms`). Metinler `src/office/copy.ts` içinde. Yasal metinler başlangıç metnidir, satıştan önce bir uzmana inceletin.
+
+**Şirket durumu** (`engine/status.ts`, `components/CompanyStatus.tsx`) uygulamada ve sitede aynıdır: neler var, neler yok, olup bitenler, yaklaşan tarihler ve günlük/haftalık/aylık rapor.
+
 `src/office/`: 20 departmanın küçük insanlar olarak yaşadığı ofis katı (Türkçe ve İngilizce). Komutlar ziyaretçinin tarayıcısında, kurgusal NOVATECH verisiyle çalışır; sunucu gerekmez.
 
 - **Birime tıklayınca görev verilir.** Her departmanın somut çıktı üreten hazır işleri vardır (`engine/jobs.ts`): teklif, iş ilanı, ödeme hatırlatması, sipariş önerisi, nakit tahmini gibi. Sitede kayıtlar ve görevler yalnızca ziyaretçinin tarayıcısında durur; uygulamada veritabanına yazılır.

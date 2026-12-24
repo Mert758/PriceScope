@@ -14,7 +14,7 @@ export function Floor({ working, lang, selected, onPick }: { working: string[]; 
     const el = canvas.current!, g = el.getContext("2d")!, room = document.createElement("canvas"), o = office.current; let k = 1, d = 1, frame = 0, last = performance.now(), t = 0, seen = true, tick = 0;
     const size = () => { d = Math.min(devicePixelRatio || 1, 2); const w = el.clientWidth; k = w / WORLD.w; el.width = w * d; el.height = Math.round(WORLD.h * k * d); room.width = el.width; room.height = el.height; const r = room.getContext("2d")!; r.scale(k * d, k * d); drawRoom(r); const s = scroller.current; if (s && s.scrollWidth > s.clientWidth && !s.scrollLeft) s.scrollLeft = (s.scrollWidth - s.clientWidth) * 0.42; };
     const loop = (now: number) => {
-      frame = requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!seen) return;
+      frame = requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!seen || !el.width || !room.width) return;
       if (!still.current) { t += dt; o.step(dt); } g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, el.width, el.height); g.drawImage(room, 0, 0); g.setTransform(k * d, 0, 0, k * d, 0, 0); const h = hot.current >= 0 ? hot.current : pinned.current; drawScene(g, o, t, h); g.setTransform(d, 0, 0, d, 0, 0); drawTags(g, o, k, (s) => NAMES[lg.current][s], h, t);
       if (++tick % 6 === 0) { if (hot.current < 0) setCard((c) => (c ? null : c)); else { const p = o.people[h], [x, y] = px(p.x + 0.5, p.y + 0.5); setCard({ i: h, doing: p.doing === "walk" ? "walk" : p.doing, busy: p.busy, x: x * k, y: (y - 58) * k }); } }
     };

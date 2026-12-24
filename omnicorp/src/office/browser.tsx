@@ -1,6 +1,7 @@
 // The office on the public website: tasks and entries are kept in this browser only.
 import { useEffect, useMemo, useState } from "react";
-import { DEMO_COMPANY, demoRecords } from "@engine/demo.ts";
+import { DEMO_COMPANY } from "@engine/demo.ts";
+import { sampleRecords } from "./demoTr.ts";
 import { bySlug } from "@engine/departments/index.ts";
 import { checkField, runDepartment } from "@engine/run.ts";
 import type { Rec } from "@engine/types.ts";
@@ -15,7 +16,7 @@ const KEY = "omnicorp.office", CURRENCIES = ["TRY", "EUR", "USD", "GBP", "CHF", 
 const load = (lang: Lang): Store => { const d: Store = { mode: "own", name: "", currency: lang === "tr" ? "TRY" : "EUR", records: {}, tasks: [] }; try { const s = JSON.parse(localStorage.getItem(KEY) ?? "null"); return s && typeof s === "object" && Array.isArray(s.tasks) && s.records ? { ...d, ...s } : d; } catch { return d; } };
 
 export function useBrowserOffice(lang: Lang) {
-  const [s, set] = useState(() => load(lang)), [now, tick] = useState(Date.now), [full, setFull] = useState(false), sample = useMemo(() => demoRecords(today()), []);
+  const [s, set] = useState(() => load(lang)), [now, tick] = useState(Date.now), [full, setFull] = useState(false), sample = useMemo(() => sampleRecords(today(), lang), [lang]);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(s)); setFull(false); } catch { setFull(true); } }, [s]);
   const next = Math.min(...s.tasks.filter((t) => t.ends > now).map((t) => t.ends)); useEffect(() => { if (!Number.isFinite(next)) return; const t = setTimeout(() => tick(Date.now()), next - Date.now() + 30); return () => clearTimeout(t); }, [next, now]);
   const records = (slug: string) => (s.mode === "sample" ? sample[slug] : s.records[slug]) ?? [];
