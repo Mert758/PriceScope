@@ -1,3 +1,4 @@
+import type { Doc } from "./jobs.ts";
 import { byId, bySlug } from "./departments/index.ts";
 import { intentById } from "./intents.ts";
 import { type Conflict, type Issue, showFigure, similarity } from "./run.ts";
@@ -26,6 +27,8 @@ export interface ReportContent {
   risks: { text: string; severity: Level; department: string }[];
   steps: { text: string; department: string }[];
   unresolved: { text: string; department: string; param?: ParamKey }[];
+  /** Finished pieces of work. Missing in reports written before this existed. */
+  documents?: Doc[];
   conflicts: { label: string; positions: string; status: string; resolution: string }[];
   quality: { text: string; department: string }[];
 }
@@ -67,7 +70,7 @@ export function buildReport(i: ReportInput): ReportContent {
     sections: rs.map((r) => ({ department: name(r.department_id), objective: r.objective, findings: r.findings.slice(0, pick), notes: i.type === "executive" ? [] : r.notes })),
     data: rs.filter((r) => r.supporting_data.length).map((r) => ({ department: name(r.department_id), points: r.supporting_data, series: r.series })),
     recommendations: recommendations.slice(0, i.type === "executive" ? 6 : 40), risks: risks.slice(0, i.type === "executive" ? 6 : 40),
-    steps: orderSteps(rs), unresolved,
+    steps: orderSteps(rs), unresolved, documents: rs.flatMap((r) => r.document ?? []),
     conflicts: (i.conflicts ?? []).map((c) => ({ label: c.label, status: c.status, resolution: c.resolution, positions: c.positions.map((p) => `${name(p.department_id)}: ${showFigure(p.value, p.unit, i.company.currency)}`).join("; ") })),
     quality: (i.issues ?? []).flatMap((x) => x.issues.filter((y) => y.type !== "missing").map((y) => ({ text: y.text, department: name(x.department_id) }))),
   };
@@ -81,6 +84,7 @@ function orderSteps(rs: DepartmentOutput[]) {
 /** Rule-based summary: takes the decision, the money and the largest risk from the reports as they are. */
 function summarize(rs: DepartmentOutput[], recs: ReportContent["recommendations"], risks: ReportContent["risks"], open: number): string[] {
   const of = (s: string) => rs.find((r) => r.department_id === bySlug[s].id), out: string[] = [];
+  for (const r of rs) if (r.document) out.push(`${byId[r.department_id].name} finished: ${r.document.title}.`);
   const decision = of("ceo")?.recommendations[0]?.text;
   if (decision) out.push(decision);
   const fin = of("finance")?.findings.filter((f) => f.basis === "calculation") ?? [];

@@ -12,8 +12,12 @@ test("20 minutes of office life: nobody walks through furniture, shares a seat o
   }
   for (const [i, s] of seen) for (const d of ["work", "coffee", "sit", "stroll", "chat"]) assert.ok(s.has(d), `${i} never did ${d}`);
 });
+test("work that ends before the person arrives still brings them to the desk once", () => {
+  const o = new Office(seeded(5)); for (let i = 0; i < 1500; i++) o.step(0.05); o.setJobs(["legal"]); o.setJobs([]); const p = o.people.find((p) => p.slug === "legal")!; let sat = false;
+  for (let i = 0; i < 800; i++) { o.step(0.05); sat ||= p.busy && p.seated; } assert.ok(sat && !p.release);
+});
 test("a command sends departments to their desks until they are done", () => {
   const o = new Office(seeded(3)); for (let i = 0; i < 2000; i++) o.step(0.05); o.setJobs(["finance", "hr"]); for (let i = 0; i < 400; i++) o.step(0.05);
   for (const s of ["finance", "hr"]) { const p = o.people.find((p) => p.slug === s)!; assert.ok(p.busy && p.seated && p.doing === "work" && p.spot!.owner === p.i, s); }
-  o.setJobs([]); assert.ok(o.people.every((p) => !p.busy));
+  o.setJobs([]); for (let i = 0; i < 80; i++) o.step(0.05); assert.ok(o.people.every((p) => !p.busy));
 });

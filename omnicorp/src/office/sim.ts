@@ -7,7 +7,7 @@ export type Dir = "+x" | "-x" | "+y" | "-y";
 export interface Spot { id: string; kind: "desk" | "coffee" | "sofa" | "meeting" | "view"; x: number; y: number; at: [number, number]; dir: Dir; owner?: number }
 export interface Person {
   i: number; slug: string; x: number; y: number; dir: Dir; path: [number, number][]; plan: Exclude<Doing, "walk">; doing: Doing; left: number; spot: Spot | null; seated: boolean;
-  cup: number; step: number; speed: number; partner: number; wave: number; bubble: string; busy: boolean;
+  cup: number; step: number; speed: number; partner: number; wave: number; bubble: string; busy: boolean; /** The job ended: finish the way to the desk, then relax. */ release: boolean;
 }
 
 export const CLUSTERS: [number, number][] = [[2, 6], [8, 6], [14, 6], [4, 11], [10, 11]];
@@ -54,14 +54,14 @@ export class Office {
   constructor(rnd: () => number = Math.random) {
     this.rnd = rnd;
     this.people = DEPARTMENTS.map((d, i) => {
-      const s = SPOTS[i]; return { i, slug: d.slug, x: s.x, y: s.y, dir: s.dir, path: [], plan: "work", doing: "work", left: 1 + rnd() * 12, spot: s, seated: true, cup: 0, step: 0, speed: 1.25 + rnd() * 0.5, partner: -1, wave: 0, bubble: "", busy: false };
+      const s = SPOTS[i]; return { i, slug: d.slug, x: s.x, y: s.y, dir: s.dir, path: [], plan: "work", doing: "work", left: 1 + rnd() * 12, spot: s, seated: true, cup: 0, step: 0, speed: 1.25 + rnd() * 0.5, partner: -1, wave: 0, bubble: "", busy: false, release: false };
     });
     // Do not open on a room full of statues: some people are already elsewhere.
     for (let i = 0; i < 9; i++) { const p = this.people[(i * 7 + 1) % 20]; this.choose(p); if (p.path.length) { [p.x, p.y] = p.path[Math.floor(p.path.length * 0.6)]; p.path = p.path.slice(Math.floor(p.path.length * 0.6) + 1); } }
   }
   setJobs(slugs: Iterable<string>) {
     this.jobs = new Set(slugs);
-    for (const p of this.people) { const b = this.jobs.has(p.slug); if (b && !p.busy) { p.busy = true; if (p.plan !== "work") this.go(p, "work", SPOTS[p.i]); } else if (!b && p.busy) { p.busy = false; p.wave = 1.6; if (p.doing === "work") p.left = 2 + this.rnd() * 6; } }
+    for (const p of this.people) { const b = this.jobs.has(p.slug); if (b) p.release = false; if (b && !p.busy) { p.busy = true; if (p.plan !== "work") this.go(p, "work", SPOTS[p.i]); } else if (!b && p.busy && !p.release) { p.release = true; p.left = Math.max(p.left, 1.5); if (p.doing === "work") p.left = 1.5; } }
   }
   private free(kind: Spot["kind"]) { const used = new Set(this.people.map((p) => p.spot?.id)); return SPOTS.filter((s) => s.kind === kind && !used.has(s.id)); }
   private any<T>(a: T[]): T | undefined { return a[Math.floor(this.rnd() * a.length)]; }
@@ -103,7 +103,7 @@ export class Office {
         while (go > 0 && p.path.length) { const [tx, ty] = p.path[0], dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy); if (d > 0.01) p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "+x" : "-x") : dy > 0 ? "+y" : "-y"; if (d <= go) { p.x = tx; p.y = ty; go -= d; p.path.shift(); } else { p.x += (dx / d) * go; p.y += (dy / d) * go; go = 0; } }
         if (!p.path.length) this.arrive(p); continue;
       }
-      if (p.busy && p.doing === "work") continue;
+      if (p.busy && p.doing === "work") { if (p.release && (p.left -= dt) <= 0) { p.busy = p.release = false; p.wave = 1.6; p.left = 2 + this.rnd() * 6; } else if (p.release) p.left = Math.min(p.left, 2.5); continue; }
       p.left -= dt; if (p.doing === "chat") { const mine = Math.floor(p.left * 0.7) % 2 === 0; p.bubble = mine ? "talk" : ""; const o = this.people[p.partner]; if (o && o.partner === p.i) o.bubble = mine ? "" : "talk"; }
       if (p.left <= 0) { if (p.doing === "coffee") p.cup = 22 + this.rnd() * 20; if (p.partner >= 0) { const o = this.people[p.partner]; if (o.partner === p.i) { o.partner = -1; o.bubble = ""; } p.partner = -1; p.bubble = ""; } this.choose(p); if ((p.doing as Doing) !== "walk") p.left = 2; }
     }

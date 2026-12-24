@@ -204,7 +204,7 @@ test("AI: connection, use, cache, flagged numbers and fallback (stand-in model s
       calls++;
       if (mode === "bad") return res.end(JSON.stringify({ message: { content: "sorry, no JSON" } }));
       const j = JSON.parse(b), props = Object.keys(j.format.properties);
-      const content = props.includes("summary") ? { summary: ["Decide soon.", "Costs can fall."] } : props.includes("departments") ? { intent: "general", departments: [{ slug: "it", objective: "Check it" }] } : { findings: ["Growth of 777777 is certain."], recommendations: ["Talk to the owner."], risks: [] };
+      const content = props.includes("summary") ? { summary: ["Decide soon.", "Costs can fall."] } : props.includes("departments") ? { intent: "general", departments: [{ slug: "it", objective: "Check it" }] } : { ...(props.includes("document") ? { document: { title: "Letter", text: "Dear customer, this letter was written by the stand-in model for the test." } } : {}), findings: ["Growth of 777777 is certain."], recommendations: ["Talk to the owner."], risks: [] };
       res.end(JSON.stringify({ message: { content: JSON.stringify(content) }, prompt_eval_count: 100, eval_count: 20 }));
     });
   });
@@ -226,12 +226,26 @@ test("AI: connection, use, cache, flagged numbers and fallback (stand-in model s
     assert.ok(tasks.every((x) => x.review_status === "flagged"), "invented number is flagged");
     const n = calls; await go("Improve quality control"); assert.equal(calls, n, "the second run comes from the cache");
     const vague = await go("Something is odd with the printers"); assert.equal(vague.engine, "rules+ai");
+    const solo = (await call(A.c, "orchestrator", { action: "submit", company_id: demo, text: "Write a friendly birthday letter", departments: ["support"] })).command_id; await finished(A.c, solo);
+    const [w] = await rows(A.c.from("department_reports").select("output").eq("command_id", solo)); assert.equal(w.output.document.by, "ai"); assert.match(w.output.document.lines[0].p, /stand-in model/);
     mode = "bad"; await call(A.c, "ai", { action: "clear_cache", ...id });
     const two = await go("Improve quality control"); assert.equal(two.status, "completed"); assert.equal(two.engine, "rules");
     const [r] = await rows(A.c.from("company_reports").select("engine, content").eq("command_id", two.id));
     assert.equal(r.engine, "rules"); assert.match(JSON.stringify(r.content), /AI model was not available/);
     assert.equal((await call(A.c, "ai", { action: "save", ...id, provider: "ollama", endpoint: endpoint + "/other", model: "m" })).key_removed, true);
   } finally { srv.close(); }
+});
+
+test("a job for one department delivers a finished document", async () => {
+  const send = (job: object, c = A.c) => call(c, "orchestrator", { action: "submit", company_id: demo, job });
+  const id = (await send({ id: "sales.quote", lang: "tr", inputs: { customer: "Ada", item: "Lamba", qty: "10", price: "100", vat: "20", evil: "x" } })).command_id;
+  assert.equal((await finished(A.c, id)).status, "completed");
+  const r = await rows(A.c.from("department_reports").select("department_id, output").eq("command_id", id));
+  assert.equal((await rows(A.c.from("tasks").select("title").eq("command_id", id)))[0].title, "Fiyat teklifi hazırla");
+  assert.equal(r.length, 1); assert.equal(r[0].department_id, 6); assert.match(JSON.stringify(r[0].output.document), /Toplam: €1\.200/); assert.ok(!JSON.stringify(r).includes("evil"));
+  const [rep] = await rows(A.c.from("company_reports").select("content").eq("command_id", id)); assert.equal(rep.content.documents.length, 1);
+  await assert.rejects(send({ id: "sales.quote", inputs: { customer: "Ada" } }), /required/); await assert.rejects(send({ id: "nope" }), /Unknown job/);
+  await assert.rejects(send({ id: "finance.cash", inputs: {} }, M.c), /No department|access/i);
 });
 
 test("cancelling stops a command", async () => {

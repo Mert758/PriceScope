@@ -31,6 +31,8 @@ Sesli komut tarayıcının kendi konuşma tanımasını kullanır (Chrome, Edge,
 
 `src/office/`: 20 departmanın küçük insanlar olarak yaşadığı ofis katı (Türkçe ve İngilizce). Komutlar ziyaretçinin tarayıcısında, kurgusal NOVATECH verisiyle çalışır; sunucu gerekmez.
 
+- **Birime tıklayınca görev verilir.** Her departmanın somut çıktı üreten hazır işleri vardır (`engine/jobs.ts`): teklif, iş ilanı, ödeme hatırlatması, sipariş önerisi, nakit tahmini gibi. Sitede kayıtlar ve görevler yalnızca ziyaretçinin tarayıcısında durur; uygulamada veritabanına yazılır.
+- Hazır işlerin dışındaki serbest yazılar (ör. "doğum günü mektubu yaz") için AI modeli gerekir.
 - `npm run build:site` yalnızca siteyi `dist-site/` klasörüne derler (veritabanı yokken yayınlamak için).
 - `npm run build` ise `.env.local` doluysa site, giriş ve uygulamayı birlikte derler.
 - Giriş yapanlar aynı katı **Office floor** sayfasında görür; orada masaya oturanlar şirketin gerçek görevlerini yapanlardır.

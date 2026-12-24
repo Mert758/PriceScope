@@ -1,3 +1,5 @@
+import type { Doc, JobRequest } from "./jobs.ts";
+
 export type Basis = "data" | "calculation" | "document" | "assumption" | "template" | "ai";
 export type Level = "low" | "medium" | "high";
 export type Rec = Record<string, unknown>;
@@ -26,6 +28,8 @@ export interface DepartmentOutput {
   unresolved_questions: Question[];
   completion_status: "complete" | "partial";
   notes: string[];
+  /** The finished piece of work, when a concrete job was given. */
+  document?: Doc;
 }
 
 export interface Params {
@@ -38,6 +42,8 @@ export interface Params {
   monthly_units?: number;
   /** Amount written in another currency than the company's: never converted silently. */
   foreign_budget?: { amount: number; currency: string };
+  /** A concrete job for one department. */
+  job?: JobRequest;
   /** A person's ruling on a conflict, keyed by figure. */
   decisions?: Record<string, number>;
 }

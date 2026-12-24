@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { REPORT_TYPES, type ReportContent, type ReportType } from "@engine/report.ts";
 import { useApp, useToast } from "../lib/app.tsx";
+import { DocView } from "./DocView.tsx";
 import { ChartGrid, Stats } from "./Charts.tsx";
 import { Findings, Severity } from "./Output.tsx";
 import { Button, Demo } from "./ui.tsx";
@@ -15,6 +16,7 @@ export function ReportView({ c }: { c: ReportContent }) {
   return <article>
     <div className="flex flex-wrap items-center gap-3 text-sm text-soft"><span>{REPORT_TYPES[c.type as ReportType].label}, {day(c.date)}</span><span>{c.engine === "rules" ? "Rule-based, no AI model was used" : "Rule-based calculation with AI analysis"}</span>{c.is_demo && <Demo />}</div>
     <h3 className="mb-3 mt-6 text-lg font-semibold">Executive summary</h3><div className="max-w-prose space-y-2 text-[1.08rem] leading-relaxed">{c.summary.map((s, i) => <p key={i}>{s}</p>)}</div>
+    {c.documents?.map((d, i) => <div key={i} className="mt-6 max-w-3xl"><DocView doc={d} /></div>)}
     <H>Objective</H><p className="max-w-prose">{c.objective}</p><p className="mt-1 max-w-prose text-soft">Expected result: {c.outcome}</p>
     <H>Departments involved</H><ul className="grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">{c.departments.map((d) => <li key={d.id} className="flex justify-between gap-3 border-b border-line py-1"><span>{d.name}</span><span className="text-sm text-soft">{d.confidence}% confidence</span></li>)}</ul>
     <H>Findings by department</H><div className="space-y-6">{c.sections.map((s) => <section key={s.department}><h4 className="mb-2 font-semibold">{s.department}</h4><Findings items={s.findings} />{s.notes.map((n, i) => <p key={i} className="mt-2 max-w-prose text-sm text-soft">{n}</p>)}</section>)}</div>

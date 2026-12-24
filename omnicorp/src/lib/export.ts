@@ -12,7 +12,7 @@ export function outline(title: string, c: ReportContent): Block[] {
   const val = (v: number | string, u?: string) => typeof v === "string" ? v : u === "money" ? money(v, c.currency) : u === "percent" ? `${fmt(v, 1)}%` : u === "days" ? `${fmt(v)} days` : fmt(v, 2);
   add("h1", title); add("note", `${c.company}, ${c.date}. ${c.engine === "rules" ? "Rule-based report, no AI model was used." : "Rule-based calculation with AI analysis."}`);
   if (c.is_demo) add("note", "FICTIONAL DEMONSTRATION DATA: company, figures and names are invented.");
-  add("h2", "Executive summary"); add("p", ...c.summary); add("h2", "Objective"); add("p", c.objective, `Expected result: ${c.outcome}`);
+  add("h2", "Executive summary"); add("p", ...c.summary); for (const d of c.documents ?? []) { add("h2", d.title); for (const l of d.lines) { if ("h" in l) add("h3", l.h); else if ("p" in l) add("p", ...l.p.split("\n").filter(Boolean)); else if ("li" in l) add("li", l.li); else if ("todo" in l) add("li", `[ ] ${l.todo}`); else for (const r of l.table.rows) add("li", r.map((v, i) => `${l.table.head[i] ? `${l.table.head[i]}: ` : ""}${v}`).join(", ")); } } add("h2", "Objective"); add("p", c.objective, `Expected result: ${c.outcome}`);
   add("h2", "Departments involved"); add("li", ...c.departments.map((d) => `${d.name}, ${d.confidence}% confidence`));
   add("h2", "Department findings"); for (const s of c.sections) { add("h3", s.department); add("li", ...s.findings.map((f) => `${f.text} [${BASIS[f.basis].label}: ${f.source}]`)); add("note", ...s.notes); }
   if (c.conflicts.length) { add("h2", "Contradictions between departments"); add("li", ...c.conflicts.map((x) => `${x.label}: ${x.positions}. ${x.resolution || "Not resolved yet."}`)); }

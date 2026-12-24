@@ -1,4 +1,5 @@
 import { DEMO_COMMAND, DEMO_COMPANY, DEMO_DOCUMENTS, DEMO_PARAMS, demoRecords } from "../_shared/engine/demo.ts";
+import { checkInputs, jobById, type JobRequest } from "../_shared/engine/jobs.ts";
 import { byId, bySlug } from "../_shared/engine/departments/index.ts";
 import { MARKETS, parseParams } from "../_shared/engine/parse.ts";
 import { REPORT_TYPES, type ReportType } from "../_shared/engine/report.ts";
@@ -33,6 +34,14 @@ function cleanParams(v: any): Params {
   if (typeof v?.product === "string" && v.product.trim()) p.product = v.product.trim().slice(0, 80);
   return p;
 }
+/** A concrete job: only known jobs, only their own fields, only valid values. */
+function cleanJob(v: any): JobRequest | undefined {
+  if (v === undefined || v === null) return undefined;
+  const j = jobById(String(v.id)), lang = v.lang === "tr" ? "tr" : "en"; if (!j) throw new UserError("Unknown job.");
+  const inputs = Object.fromEntries(j.inputs.map((f) => [f.key, String(v.inputs?.[f.key] ?? "").slice(0, f.type === "lines" ? 4000 : 500)])), bad = Object.values(checkInputs(j, inputs, lang));
+  if (bad.length) throw new UserError(bad[0]);
+  return { id: j.id, lang, inputs };
+}
 async function commandFor(caller: Caller, id: unknown, need: "write" | "manage" = "write", shared = false) {
   const { data } = await db.from("commands").select("*").eq("id", uuid(id)).maybeSingle();
   if (!data) throw new UserError("Command not found.", 404);
@@ -56,10 +65,10 @@ const actions: Record<string, (b: any, c: Caller) => Promise<unknown>> = {
     const hour = new Date(Date.now() - 36e5).toISOString();
     const { count } = await db.from("commands").select("id", { count: "exact", head: true }).eq("company_id", company_id).gte("created_at", hour);
     if ((count ?? 0) >= 60) throw new UserError("This company sent 60 commands in the last hour. Wait a little.", 429);
-    const only = Array.isArray(b.departments) ? b.departments.filter((s: string) => bySlug[s]) : undefined;
+    const job = cleanJob(b.job), only = job ? [jobById(job.id)!.slug] : Array.isArray(b.departments) ? b.departments.filter((s: string) => bySlug[s]) : undefined;
     const r = await submit({
-      company_id, user_id: c.id, text: text(b.text, 3, 4000, "The command"), priority: PRIORITY.includes(b.priority) ? b.priority : undefined, deadline: date(b.deadline), mode: MODES.includes(b.mode) ? b.mode : "auto",
-      project_id: b.project_id ? uuid(b.project_id) : null, document_ids: (Array.isArray(b.document_ids) ? b.document_ids : []).slice(0, 20).map(uuid), params: cleanParams(b.params), only, allowed: me.department_ids,
+      company_id, user_id: c.id, text: job ? jobById(job.id)!.label[job.lang === "tr" ? 1 : 0] : text(b.text, 3, 4000, "The command"), priority: PRIORITY.includes(b.priority) ? b.priority : undefined, deadline: date(b.deadline), mode: MODES.includes(b.mode) ? b.mode : "auto",
+      project_id: b.project_id ? uuid(b.project_id) : null, document_ids: (Array.isArray(b.document_ids) ? b.document_ids : []).slice(0, 20).map(uuid), params: { ...cleanParams(b.params), ...(job ? { job } : {}) }, only, allowed: me.department_ids,
     });
     work(r.command_id);
     return r;

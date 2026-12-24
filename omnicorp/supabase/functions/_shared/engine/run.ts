@@ -1,3 +1,4 @@
+import { jobById, runJob } from "./jobs.ts";
 import { bySlug } from "./departments/index.ts";
 import { type Context, type DepartmentOutput, type Field, type Figure, Out, type Rec } from "./types.ts";
 import { fold, money, fmt, sum } from "./util.ts";
@@ -49,7 +50,10 @@ export function runDepartment(slug: string, c: Context, taskId = ""): Department
     for (const e of c.excerpts.slice(0, 3)) o.find(`“${e.text}”`, "document", e.document);
     for (const m of c.missing) o.notes.push(`${bySlug[m.slug].name} was not available: ${m.reason}.`);
   }
+  const job = c.params.job, mine = c.kind !== "clarification" && job && jobById(job.id)?.slug === slug, made = mine ? runJob(job, { company: c.company, records, today: c.today }) : null;
+  if (made && "missing" in made) o.ask(made.missing);
   const out: DepartmentOutput = {
+    ...(made && "doc" in made ? { document: made.doc } : {}),
     task_id: taskId, department_id: d.id, objective: c.objective, findings: o.findings, supporting_data: o.data, series: o.series,
     figures: o.figures, recommendations: o.recs, risks: o.risks, steps: o.steps, unresolved_questions: o.questions, notes: o.notes,
     confidence: 0, completion_status: o.questions.length || c.missing.length ? "partial" : "complete",
