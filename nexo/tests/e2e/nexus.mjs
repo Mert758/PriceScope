@@ -36,8 +36,16 @@ await suite("nexus", async ({ page, step, ok }) => {
     await nav("Command Center"); await command("open procurement"); await page.getByRole("heading", { level: 1, name: "Procurement" }).waitFor();
     await command("show cash flow"); await page.getByRole("heading", { level: 1, name: "Cash flow" }).waitFor();
   });
+  await step("the office floor lives, and a person leads to the department", async () => {
+    await nav("Departments"); const floor = page.getByRole("img", { name: /Office floor/ }); await floor.waitFor();
+    const look = () => floor.evaluate((c) => c.toDataURL().length + c.toDataURL().slice(-4000)), first = await look(); await page.waitForTimeout(1500); ok("people move", first !== (await look()));
+    const b = await floor.boundingBox(); let hit = false;
+    for (let y = 0.2; y < 0.9 && !hit; y += 0.03) for (let x = 0.1; x < 0.9 && !hit; x += 0.02) { await page.mouse.move(b.x + b.width * x, b.y + b.height * y); hit = await floor.evaluate((c) => c.style.cursor === "pointer"); if (hit) await page.mouse.click(b.x + b.width * x, b.y + b.height * y); }
+    await page.waitForURL(/departments\/\w+/); await page.getByRole("heading", { name: "Overview" }).waitFor();
+  });
   await step("all 21 departments open, search finds them", async () => {
     await nav("Departments");
+    await page.getByRole("button", { name: "Map", exact: true }).click();
     const map = page.locator("ul a.nx-node"); await map.first().waitFor();
     ok("21 nodes", (await map.count()) === 21);
     const hrefs = await map.evaluateAll((a) => a.map((x) => x.href));
