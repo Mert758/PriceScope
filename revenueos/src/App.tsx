@@ -70,15 +70,18 @@ function Demo() {
   return <WorkspaceProvider store={demoStore} base="/demo" access={demoAccess} loading={<Skeleton />} failed={(r) => <Failed retry={r} />}><PeriodProvider><Shell /></PeriodProvider></WorkspaceProvider>;
 }
 
+/** The secret of an invitation link survives sign-up and login in this tab. */
+const INVITE = "revenueos.invite";
 function Live() {
-  const { ready, session, recovering } = useSession(), { pathname } = useLocation();
+  const { ready, session, recovering } = useSession(), { pathname, search } = useLocation(), invite = new URLSearchParams(search).get("invite");
+  if (invite && /^[0-9a-f-]{36}$/.test(invite)) sessionStorage.setItem(INVITE, invite);
   if (!ready) return <Loading full />;
   if (!session) return <Navigate to="/login" replace state={{ from: pathname }} />;
   if (recovering) return <Navigate to="/reset" replace />;
   return <LiveProvider loading={<Skeleton />} failed={(r) => <Failed retry={r} />}><LiveWorkspace /></LiveProvider>;
 }
 function LiveWorkspace() {
-  const live = useLive()!, b = live.current, [adding, setAdding] = useState(false), { t } = useTranslation();
+  const live = useLive()!, b = live.current, [adding, setAdding] = useState(() => !!sessionStorage.getItem(INVITE)), { t } = useTranslation();
   const store = useMemo(() => (b ? new LiveStore(b.id) : null), [b?.id]); // eslint-disable-line
   // Built from its parts, so that a background refresh with the same content does not redraw everything.
   const key = JSON.stringify([b?.role, b?.active, b?.features, b?.subscription]);
@@ -94,9 +97,9 @@ function LiveWorkspace() {
 
 function Onboarding({ onDone, cancel }: { onDone: () => void; cancel?: () => void }) {
   const { t, i18n } = useTranslation(), live = useLive()!, { attempt } = useFeedback(), nav = useNavigate(), [invites, setInvites] = useState<{ id: string; business_name: string; role: string }[]>([]);
-  const load = useCallback(() => db().rpc("my_invitations").then(({ data }) => setInvites(data ?? [])), []);
+  const load = useCallback(() => db().rpc("my_invitations", { p_id: sessionStorage.getItem(INVITE) }).then(({ data }) => setInvites(data ?? [])), []);
   useEffect(() => { void load(); }, [load]);
-  const reply = (id: string, accept: boolean) => attempt(async () => { const { data, error } = await db().rpc("answer_invitation", { p_id: id, p_accept: accept }); if (error) throw explain(error); if (data) live.choose(data); await load(); await live.refresh(); if (accept) onDone(); });
+  const reply = (id: string, accept: boolean) => attempt(async () => { const { data, error } = await db().rpc("answer_invitation", { p_id: id, p_accept: accept }); if (error) throw explain(error); sessionStorage.removeItem(INVITE); if (data) live.choose(data); await load(); await live.refresh(); if (accept) onDone(); });
   const currency = { tr: "TRY", de: "EUR", es: "EUR", ar: "AED" }[i18n.language] ?? "USD";
   return <FormPage wide title={t("onb.title")} sub={t("onb.sub")}>
     {invites.length > 0 && <Panel title={t("onb.invites")} className="mb-4"><ul className="space-y-3">{invites.map((i) => <li key={i.id} className="flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1">{t("onb.inviteText", { business: i.business_name, role: t(`set.roles.${i.role}`) })}</p><Button size="sm" onClick={() => void reply(i.id, true)}>{t("onb.accept")}</Button><Button size="sm" kind="ghost" onClick={() => void reply(i.id, false)}>{t("onb.decline")}</Button></li>)}</ul></Panel>}
@@ -104,7 +107,7 @@ function Onboarding({ onDone, cancel }: { onDone: () => void; cancel?: () => voi
       const id = await attempt(async () => { const { data, error } = await db().rpc("create_business", { p_name: v.name, p_industry: v.industry, p_currency: v.currency, p_opening_balance: Number(v.balance || 0), p_opening_date: v.date }); if (error) throw explain(error); return data as string; });
       if (id) { live.choose(id); await live.refresh(); onDone(); nav("/app"); }
     }} /></Suspense>
-    <div className="mt-4 flex justify-center gap-2">{cancel ? <Button kind="ghost" onClick={cancel}>{t("common.cancel")}</Button> : <Button kind="ghost" onClick={() => void supabase!.auth.signOut()}>{t("nav.logout")}</Button>}</div>
+    <div className="mt-4 flex justify-center gap-2">{cancel ? <Button kind="ghost" onClick={() => { sessionStorage.removeItem(INVITE); cancel(); }}>{t("common.cancel")}</Button> : <Button kind="ghost" onClick={() => void supabase!.auth.signOut()}>{t("nav.logout")}</Button>}</div>
   </FormPage>;
 }
 

@@ -14,7 +14,7 @@ export function AiCore({ processing, readings, running = [], className, label }:
   want.current = processing ? 1 : 0.2;
 
   useEffect(() => {
-    const c = canvas.current!, g = c.getContext("2d")!, N = 620, quiet = still();
+    const c = canvas.current!, g = c.getContext("2d")!, N = 1100, quiet = still();
     let size = 0, frame = 0, energy = 0.2, spin = 0, last = performance.now(), visible = true, tx = 0.35, ty = 0;
     const pts = Array.from({ length: N }, (_, i) => { const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), a = i * Math.PI * (3 - Math.sqrt(5)); return [Math.cos(a) * r, y, Math.sin(a) * r, i % 13 === 0 ? 1 : 0]; });
     const fit = () => { const d = Math.min(2, devicePixelRatio || 1); size = c.clientWidth; c.width = c.height = Math.round(size * d); g.setTransform(d, 0, 0, d, 0, 0); };
@@ -27,12 +27,12 @@ export function AiCore({ processing, readings, running = [], className, label }:
       const h = size / 2, R = size * 0.3 * (1 + Math.sin(now / (900 - energy * 600)) * (0.012 + energy * 0.03));
       g.clearRect(0, 0, size, size);
       const glow = g.createRadialGradient(h, h, 0, h, h, R * 1.5);
-      glow.addColorStop(0, `rgba(0,240,255,${0.2 + energy * 0.25})`); glow.addColorStop(0.4, `rgba(0,140,255,${0.08 + energy * 0.1})`); glow.addColorStop(1, "rgba(139,92,255,0)");
+      glow.addColorStop(0, `rgba(0,240,255,${0.34 + energy * 0.3})`); glow.addColorStop(0.4, `rgba(0,140,255,${0.15 + energy * 0.14})`); glow.addColorStop(1, "rgba(139,92,255,0)");
       g.fillStyle = glow; g.fillRect(0, 0, size, size);
       const ca = Math.cos(spin + ty), sa = Math.sin(spin + ty), cb = Math.cos(tx), sb = Math.sin(tx);
       const project = (x: number, y: number, z: number) => { const x1 = x * ca + z * sa, z1 = z * ca - x * sa, y1 = y * cb - z1 * sb, z2 = z1 * cb + y * sb, k = 1 / (1.9 - z2 * 0.55); return [h + x1 * R * k * 1.9, h + y1 * R * k * 1.9, z2]; };
       for (const [x, y, z, hot] of pts) {
-        const wave = 1 + Math.sin(y * 7 + now / 420) * energy * 0.07, [px, py, d] = project(x * wave, y * wave, z * wave), a = 0.12 + ((d + 1) / 2) * 0.75, s = (hot ? 1.5 : 0.85) * (0.7 + (d + 1) * 0.45) * (size / 420 + 0.35);
+        const wave = 1 + Math.sin(y * 7 + now / 420) * energy * 0.07, [px, py, d] = project(x * wave, y * wave, z * wave), a = 0.16 + ((d + 1) / 2) * 0.84, s = (hot ? 2 : 1.2) * (0.7 + (d + 1) * 0.45) * (size / 420 + 0.35);
         g.fillStyle = hot ? `rgba(174,150,255,${a})` : `rgba(${20 + energy * 60},${205 + energy * 30},255,${a})`;
         g.fillRect(px - s / 2, py - s / 2, s, s);
       }

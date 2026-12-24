@@ -1,7 +1,7 @@
 // A real account against the local Supabase stack, from sign-up to deletion.
 // Needs: npm run db:start, and npm run dev with .env.development.local pointing at the local stack.
 import { createClient } from "@supabase/supabase-js";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { URL_, num, suite } from "./lib.mjs";
 
@@ -24,7 +24,17 @@ async function mailLink(n) {
   throw new Error("no e-mail arrived");
 }
 
+// The sign-up function runs in Deno next to the test; the browser's calls to it are sent there.
+const signup = spawn(`${root}node_modules/.bin/deno`, ["run", "-A", "--quiet", "--config", "supabase/functions/deno.json", "supabase/functions/signup/index.ts"], { cwd: root, stdio: "ignore", env: { ...process.env, DENO_SERVE_ADDRESS: "tcp:127.0.0.1:9110", SUPABASE_URL: s.API_URL, SUPABASE_ANON_KEY: s.ANON_KEY, SUPABASE_SERVICE_ROLE_KEY: s.SERVICE_ROLE_KEY, NO_PROXY: "127.0.0.1,localhost" } });
+process.on("exit", () => signup.kill());
+
 await suite("live", async ({ page, step, ok }) => {
+  await page.route("**/functions/v1/signup", async (route) => {
+    const q = route.request();
+    if (q.method() === "OPTIONS") return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
+    const a = await fetch("http://127.0.0.1:9110", { method: "POST", body: q.postData(), headers: { "x-forwarded-for": email } });
+    return route.fulfill({ status: a.status, body: await a.text(), headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
+  });
   const d = page.getByRole("dialog");
   const kpi = async (label) => num(await page.locator("dl.panel > div", { has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }) }).locator("dd").first().innerText());
   const nav = async (name) => { await page.getByRole("complementary").getByRole("link", { name }).first().click(); };
@@ -32,7 +42,7 @@ await suite("live", async ({ page, step, ok }) => {
   await step("closed without a login", async () => {
     for (const p of ["app", "app/financials", "admin"]) { await page.goto(`${URL_}/${p}`); await page.waitForURL("**/login"); }
   });
-  await step("sign-up validates, then waits for the e-mail", async () => {
+  await step("sign-up validates its fields", async () => {
     await page.goto(`${URL_}/signup`);
     await page.getByRole("button", { name: "Create account" }).click();
     ok("three field errors", (await page.getByText("Please fill in this field").count()) === 3);
@@ -44,14 +54,8 @@ await suite("live", async ({ page, step, ok }) => {
     await page.getByText("Please accept the terms").waitFor();
     await page.getByRole("checkbox").check();
     await page.getByRole("button", { name: "Create account" }).click();
-    await page.getByText(`We sent a link to ${email}`).waitFor();
-    await page.goto(`${URL_}/login`);
-    await page.getByLabel("E-mail").fill(email); await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Log in" }).click();
-    await page.getByText("Confirm your e-mail first").waitFor();
   });
-  await step("the link opens the app, a business is created", async () => {
-    await page.goto(await mailLink(1));
+  await step("the account opens at once, a business is created", async () => {
     await page.getByRole("heading", { name: "Set up your business" }).waitFor();
     await page.getByLabel("Business name").fill("Olive's Bistro"); await page.getByLabel("Industry").selectOption("restaurant"); await page.getByLabel("Currency").selectOption("EUR"); await page.getByLabel("Opening cash balance").fill("5000");
     await page.getByRole("button", { name: "Create business" }).click();
@@ -107,13 +111,19 @@ await suite("live", async ({ page, step, ok }) => {
     await page.getByLabel("Subject").fill("Printer"); await page.getByLabel("What happened?").fill("The report does not print."); await page.getByRole("button", { name: "Send report" }).click();
     await page.getByText("Your report has been sent").waitFor();
   });
+  await step("dark mode keeps tasks and decisions in the database", async () => {
+    await page.goto(`${URL_}/app/recommendations`); await page.getByRole("button", { name: "Dark", exact: true }).click();
+    await page.getByRole("button", { name: "Approve", exact: true }).click(); await page.getByRole("button", { name: "Approved (1)" }).waitFor();
+    await page.goto(`${URL_}/app/projects`); await page.getByRole("heading", { name: "To do (1)" }).waitFor();
+    await page.getByRole("button", { name: "Light", exact: true }).click(); await page.getByRole("complementary").getByRole("link", { name: "Dashboard" }).waitFor();
+  });
   await step("password reset", async () => {
     await page.goto(`${URL_}/app`); await page.getByRole("button", { name: "Log out" }).click(); await page.waitForURL("**/login");
     await page.getByLabel("E-mail").fill(email); await page.getByLabel("Password").fill("wrong password"); await page.getByRole("button", { name: "Log in" }).click();
     await page.getByText("E-mail or password is not correct").waitFor();
     await page.getByRole("link", { name: "Forgot password?" }).click(); await page.getByRole("heading", { name: "Reset your password" }).waitFor();
     await page.getByLabel("E-mail").fill(email); await page.getByRole("button", { name: "Send link" }).click(); await page.getByText("a link is on its way").waitFor();
-    await page.goto(await mailLink(2));
+    await page.goto(await mailLink(1));
     await page.getByLabel("New password").fill(next); await page.getByRole("button", { name: "Save password" }).click();
     await page.getByRole("heading", { name: "Dashboard" }).waitFor();
   });

@@ -204,6 +204,7 @@ await suite("demo", async ({ page, step, ok }) => {
     ok("dark", (await page.locator("html").getAttribute("data-theme")) === "dark");
     await page.reload();
     ok("stays dark", (await page.locator("html").getAttribute("data-theme")) === "dark");
+    await page.getByRole("button", { name: "Light", exact: true }).click();
   });
   await step("reset brings back the original", async () => {
     await page.getByRole("button", { name: "Reset" }).click();

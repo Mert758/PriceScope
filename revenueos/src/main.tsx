@@ -1,4 +1,5 @@
 import "@fontsource-variable/ibm-plex-sans";
+import "@fontsource-variable/saira";
 import "@fontsource/ibm-plex-sans-arabic/400.css";
 import "@fontsource/ibm-plex-sans-arabic/600.css";
 import "./styles.css";

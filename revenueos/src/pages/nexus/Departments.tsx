@@ -33,7 +33,7 @@ export default function Departments() {
           <div className="absolute top-1/2 left-1/2 w-[27%] -translate-x-1/2 -translate-y-1/2"><AiCore processing={busy} readings={readings} running={running} label={t("nx.core")} /></div>
           <ul>{DEPARTMENTS.map((d) => { const I = DEPT_ICON[d.id], a = AT[d.id], r = of(d.id); return (
             <li key={d.id} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${a.x}%`, top: `${a.y}%` }}>
-              <Link to={`${base}/departments/${d.id}`} onPointerEnter={() => setFocus(d.id)} onFocus={() => setFocus(d.id)} className={cx("nx-node group", r && `nx-${r.status}`, (near(d.id) || running.includes(d.id)) && "nx-on", (!match(d.id) || (focus && !near(d.id))) && "opacity-35")}>
+              <Link to={`${base}/departments/${d.id}`} onPointerEnter={() => setFocus(d.id)} onFocus={() => setFocus(d.id)} className={cx("nx-node group", r && `nx-is-${r.status}`, (near(d.id) || running.includes(d.id)) && "nx-on", (!match(d.id) || (focus && !near(d.id))) && "opacity-35")}>
                 <span className="nx-orb"><I size={20} aria-hidden /></span><span className="mt-1.5 max-w-28 text-center text-[13px] leading-tight">{t(`nx.dept.${d.id}`)}</span><span className="sr-only">{r && t(`nx.state.${r.status}`)}</span>
               </Link></li>); })}</ul>
         </div>

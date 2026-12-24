@@ -1,6 +1,6 @@
 import { Ledger, answer, change, customerStats, forecast, localToday, presetRange, previousRange, productStats, recommend, type Intent } from "@engine";
 import { ChevronDown } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 import { BuiltinAnswer } from "@/components/answer";
@@ -11,12 +11,15 @@ import { ButtonLink, Delta, cx } from "@/components/ui";
 import { buildDemo } from "@/data/demo";
 import { useFormat } from "@/lib/format";
 import { usePlans } from "@/lib/plans";
+import { useDark } from "@/lib/theme";
 
 
+/** In dark mode the page opens with the core, fed by the demo business like the app itself. */
+const Core = lazy(() => import("@/nexus/landing-core"));
 const ASK: Intent[] = ["profit_change", "top_products", "forecast", "customers", "expenses"];
 
 export default function Landing() {
-  const { t } = useTranslation(), fmt = useFormat("USD"), plans = usePlans(), { hash } = useLocation(), [ask, setAsk] = useState<Intent>("profit_change");
+  const { t } = useTranslation(), fmt = useFormat("USD"), dark = useDark(), plans = usePlans(), { hash } = useLocation(), [ask, setAsk] = useState<Intent>("profit_change");
   useEffect(() => { document.title = "RevenueOS"; if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]);
   // Nothing on this page is a mock-up: the figures are calculated from the demo business as the page opens.
   const d = useMemo(() => {
@@ -30,7 +33,7 @@ export default function Landing() {
   return (
     <>
       <section className="mx-auto max-w-[1200px] px-5 pt-14 pb-16 lg:pt-20">
-        <div className="grid items-end gap-x-16 gap-y-7 lg:grid-cols-[1.35fr_1fr]"><h1 className="text-[2.6rem] leading-[1.06] break-words max-[380px]:text-[2.1rem] tracking-[-0.028em] sm:text-6xl">{t("land.headline")}</h1><div><p className="mb-6 text-lg text-soft">{t("land.sub")}</p>{cta}</div></div>
+        <div className="grid items-end gap-x-16 gap-y-7 lg:grid-cols-[1.35fr_1fr] dark:items-center"><div><h1 className="text-[2.6rem] leading-[1.06] break-words max-[380px]:text-[2.1rem] tracking-[-0.028em] sm:text-6xl">{t("land.headline")}</h1>{dark && <div className="mt-6"><p className="mb-7 max-w-xl text-lg text-soft">{t("land.sub")}</p>{cta}</div>}</div>{dark ? <Suspense fallback={<div className="aspect-square w-full max-w-md" />}><Core ledger={d.l} today={d.today} /></Suspense> : <div><p className="mb-6 text-lg text-soft">{t("land.sub")}</p>{cta}</div>}</div>
         <figure className="mt-14 border-t border-line pt-8">
           <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[1.75fr_1fr]">
             <ProfitBridge tall grow steps={bridgeSteps(d.now, t)} fmt={fmt} />

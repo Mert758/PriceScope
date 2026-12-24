@@ -5,6 +5,7 @@ import type { AuthError } from "@supabase/supabase-js";
 import { FormPage } from "@/components/site";
 import { Button, ButtonLink, Check, Empty, Field, Loading, Notice } from "@/components/ui";
 import { CONNECTED } from "@/lib/config";
+import { callFunction } from "@/lib/functions";
 import { rules, useForm } from "@/lib/form";
 import { db, supabase, useSession } from "@/lib/session";
 
@@ -31,6 +32,10 @@ export function Signup() {
     if (!ok) return;
     if (!agree) return setError("auth.agreeError");
     setBusy(true); setError(null);
+    const address = f.values.email.trim(), made = await callFunction<{ created?: boolean; confirm?: boolean }>("signup", { email: address, password: f.values.password, name: f.values.name.trim(), locale: i18n.language });
+    if (!made.data) { setBusy(false); return setError(({ exists: "auth.exists", weak: "auth.weak", too_many: "auth.tooMany", bad_email: "auth.badEmail" } as Record<string, string>)[made.error] ?? "auth.failed"); }
+    if (made.data.created) { const { error: x } = await db().auth.signInWithPassword({ email: address, password: f.values.password }); setBusy(false); return x ? setError(reason(x)) : undefined; }
+    // The installation asks for a confirmed address: the normal sign-up sends the link.
     const { data, error: e } = await db().auth.signUp({ email: f.values.email.trim(), password: f.values.password, options: { data: { full_name: f.values.name.trim(), locale: i18n.language }, emailRedirectTo: here("app") } });
     setBusy(false);
     if (e) return setError(reason(e));

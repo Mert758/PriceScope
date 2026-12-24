@@ -91,8 +91,12 @@ console.log(`undo ${Math.round(tUndo)} ms`);
 must(await service.from("customers").delete().eq("business_id", A).like("name", "Guest %"));
 must(await service.from("products").delete().eq("business_id", A).like("name", "Dish %"));
 
+const task = must(await ann.db.from("tasks").insert({ business_id: A, title: "Call", department: "finance" }).select().single());
+same("tasks start open", task.status, "open");
+refused("no task in another business", await bob.db.from("tasks").insert({ business_id: A, title: "x", department: "finance" }));
+
 // Isolation
-for (const t of ["businesses", "products", "customers", "sales", "sale_items", "expenses", "invoices", "cash_transactions", "suppliers", "import_batches", "subscriptions", "memberships"]) {
+for (const t of ["businesses", "products", "customers", "sales", "sale_items", "expenses", "invoices", "cash_transactions", "suppliers", "tasks", "import_batches", "subscriptions", "memberships"]) {
   const col = t === "businesses" ? "id" : "business_id";
   same(`${t}: other businesses are invisible`, must(await bob.db.from(t).select(col).eq(col, A)).length, 0);
 }
@@ -131,7 +135,12 @@ check("administrator sees the overview", must(await eve.db.rpc("admin_overview")
 same("administrator does not see business records", must(await eve.db.from("sales").select("id")).length, 0);
 must(await eve.db.rpc("admin_set_subscription", { p_business: A, p_plan: "enterprise", p_status: "active", p_until: null }));
 refused("inviting needs Enterprise", await bob.db.rpc("invite_member", { p_business: B, p_email: "x@example.com", p_role: "viewer" }), "enterprise_required");
-must(await ann.db.rpc("invite_member", { p_business: A, p_email: bob.email.toUpperCase(), p_role: "viewer" }));
+must(await service.auth.admin.updateUserById(bob.id, { app_metadata: { address_unchecked: "true" } }));
+const link = must(await ann.db.rpc("invite_member", { p_business: A, p_email: bob.email.toUpperCase(), p_role: "viewer" }));
+same("an unchecked address sees no invitation by itself", must(await bob.db.rpc("my_invitations")).length, 0);
+same("but does with the link", must(await bob.db.rpc("my_invitations", { p_id: link })).length, 1);
+refused("the link is useless for another address", await eve.db.rpc("answer_invitation", { p_id: link, p_accept: true }), "not_found");
+must(await service.auth.admin.updateUserById(bob.id, { app_metadata: { address_unchecked: null } }));
 same("an invitation shows only to its address", [must(await bob.db.rpc("my_invitations")).length, must(await eve.db.rpc("my_invitations")).length], [1, 0]);
 must(await bob.db.rpc("answer_invitation", { p_id: must(await bob.db.rpc("my_invitations"))[0].id, p_accept: true }));
 check("a viewer reads", must(await bob.db.from("sales").select("id").eq("business_id", A)).length === 2);
@@ -200,8 +209,19 @@ const stripeEnv = { STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: SECRE
 try {
   await Promise.all([
     serve("ai-analyst", 9101, { ANTHROPIC_API_KEY: "" }), serve("ai-analyst", 9102, { ANTHROPIC_API_KEY: "test", ANTHROPIC_BASE_URL: `http://127.0.0.1:${anthropic.address().port}` }),
-    serve("billing", 9103, { STRIPE_SECRET_KEY: "" }), serve("billing", 9104, stripeEnv), serve("stripe-webhook", 9105, stripeEnv),
+    serve("billing", 9103, { STRIPE_SECRET_KEY: "" }), serve("billing", 9104, stripeEnv), serve("stripe-webhook", 9105, stripeEnv), serve("signup", 9106), serve("signup", 9107, { EMAIL_CONFIRMATION: "on" }),
   ]);
+  const join = async (port, b, ip) => { const r = await fetch(`http://127.0.0.1:${port}`, { method: "POST", headers: { "x-forwarded-for": ip }, body: JSON.stringify(b) }); return [r.status, await r.json()]; };
+  const fresh = { email: `new-${run}@example.com`, password: "a decent password", name: "New", locale: "de" }, ip = `t-${run}`;
+  same("sign-up refuses weak passwords", await join(9106, { ...fresh, password: "short" }, ip), [400, { error: "weak" }]);
+  same("sign-up creates an account", await join(9106, fresh, ip), [200, { created: true }]);
+  same("once per address", await join(9106, fresh, ip), [409, { error: "exists" }]);
+  const { data: made } = await createClient(API_URL, ANON_KEY, noStore).auth.signInWithPassword(fresh);
+  same("it is marked as unchecked", made.user?.app_metadata.address_unchecked, "true");
+  for (let i = 0; i < 3; i++) await join(9106, fresh, ip);
+  same("and is limited per address", (await join(9106, fresh, ip))[0], 429);
+  same("with e-mail set up it hands over to the normal way", await join(9107, fresh, ip), [200, { confirm: true }]);
+  if (made.user) await service.auth.admin.deleteUser(made.user.id);
   const ask = { business_id: A, question: "How was my revenue?", today: day(0), locale: "tr" };
   same("functions refuse visitors", (await call(9102, ANON_KEY, ask))[0], 401);
   same("without a key the analyst says so", await call(9101, ann.token, ask), [503, { error: "ai_not_configured" }]);
