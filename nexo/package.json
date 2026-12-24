@@ -15,10 +15,9 @@
     "db:stop": "supabase stop",
     "test:e2e": "node tests/e2e/demo.mjs && node tests/e2e/nexus.mjs",
     "test:e2e:live": "node tests/e2e/live.mjs && node tests/e2e/accounts.mjs",
-    "build:pages": "BASE_PATH=/PriceScope/nexo/ npm run build && node scripts/pages.mjs",
     "app:web": "npm run build && node scripts/desktop.mjs && cap sync",
     "desktop": "npm run build && node scripts/desktop.mjs && npm --prefix desktop start",
-    "build:domain": "npm run build && node scripts/pages.mjs --root"
+    "build:domain": "npm run build && node scripts/pages.mjs"
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "^9.0.0",
