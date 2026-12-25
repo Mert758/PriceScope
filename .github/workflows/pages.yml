@@ -1,4 +1,4 @@
-# Publishes PriceScope (the web/ folder) and NEXO (/nexo/) to GitHub Pages on every push to main.
+# Publishes PriceScope (the web/ folder) to GitHub Pages on every push to main.
 name: Publish website
 on:
   push:
@@ -22,31 +22,10 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
-      # /pricescope-site/ holds the files that pricescope.pages.dev hands out (deploy/cloudflare/_worker.js). Built before NEXO, so it holds PriceScope only.
+      # /pricescope-site/ holds the files that pricescope.pages.dev hands out (deploy/cloudflare/_worker.js).
       - run: DOMAIN=pricescope.pages.dev bash deploy/build-site.sh dist && mv dist web/pricescope-site
-      # NEXO is built into web/nexo and published next to PriceScope.
-      # If its build fails, nothing is published and the live site stays as it is.
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-      # /nexo/ leads from the first address to the new one, /nexo-site/ holds the files that nexooffice.pages.dev hands out (nexo/cloudflare/_worker.js).
-      - run: npm ci && npm run build:domain && cp -r dist ../web/nexo-site
-        working-directory: nexo
       - uses: actions/upload-pages-artifact@v4
         with:
           path: web
       - id: deployment
         uses: actions/deploy-pages@v4
-      # Tells Bing, Yandex and the other IndexNow search engines about the pages. Google reads the sitemap instead.
-      - name: Notify search engines
-        continue-on-error: true
-        working-directory: web/nexo-site
-        run: |
-          python3 - <<'PY'
-          import json, re, urllib.request
-          urls = re.findall(r"<loc>(.*?)</loc>", open("sitemap.xml").read())
-          key = "c4b1e0f27a5d4f6e9b38d2a7f0613c85"
-          body = {"host": urls[0].split("/")[2], "key": key, "keyLocation": urls[0] + key + ".txt", "urlList": urls}
-          r = urllib.request.Request("https://api.indexnow.org/indexnow", json.dumps(body).encode(), {"Content-Type": "application/json; charset=utf-8"})
-          print("IndexNow", urllib.request.urlopen(r, timeout=30).status, len(urls), "pages")
-          PY

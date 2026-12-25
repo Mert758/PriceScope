@@ -1,5 +1,10 @@
 # NEXO
 
+> **Frozen on 25 December 2026.** The site is offline, the database is paused, nothing is built automatically. To bring it back:
+> 1. Resume the Supabase project `yyihqblbiipwvbvsowlg` in its dashboard (possible for one year after pausing).
+> 2. Revert the commit "NEXO: frozen" on `main`, which publishes the files again.
+> 3. Upload `cloudflare/_worker.js` to the Cloudflare Pages project `nexooffice`.
+
 NEXO turns business data into better business decisions. It is a web app for small businesses: profit and loss,
 product profitability, customers, cash flow forecast, recommendations and an AI analyst, in English, Turkish, German,
 Spanish and Arabic. It is independent of PriceScope, which lives in the same repository.

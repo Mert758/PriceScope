@@ -1,10 +1,7 @@
-# Checks NEXO when its files change. Publishes nothing.
+# Checks NEXO when started by hand. Publishes nothing.
 name: NEXO checks
 on:
-  push:
-    paths: ["nexo/**", ".github/workflows/nexo.yml"]
-  pull_request:
-    paths: ["nexo/**"]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
