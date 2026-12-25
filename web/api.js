@@ -248,9 +248,9 @@ window.PS = window.PS || {};
       if (patch.startup && a.startup){ a.startup.status = patch.startup; a.startup.decided = Date.now(); const p = pr.plans.find(x => x.id === a.plan); if (p) a.amount = PS.accountPrice(pr, a, p, a.cycle); }
       if (patch.plan){ const p = pr.plans.find(x => x.id === patch.plan); a.plan = p.id; a.amount = PS.accountPrice(pr, a, p, a.cycle); a.currency = pr.currency;
         if (a.status === 'active' && a.payMethod !== 'transfer') await addPayment({ acc: a.id, company: a.company, plan: p.id, cycle: a.cycle, amount: PS.chargeFor(a), currency: pr.currency, kind: 'admin' }); }
-      if (patch.status === 'active' && ['pending', 'trial'].includes(a.status) && a.payMethod === 'transfer') // bank transfer received
-      { const now = Date.now(); await addPayment({ acc: a.id, company: a.company, plan: a.plan, cycle: a.cycle, amount: PS.chargeFor(a, now), currency: a.currency || pr.currency, kind: 'transfer' });
-        a.renews = now + (a.cycle === 'yearly' ? 365 : 30) * DAY; a.paidOnce = true; }
+      if (patch.status === 'active' && a.status !== 'suspended' && a.payMethod === 'transfer') // bank transfer received
+      { const now = Date.now(), from = Math.max(now, (a.status === 'trial' ? a.trialEnds : a.status === 'active' ? a.renews : 0) || 0); await addPayment({ acc: a.id, company: a.company, plan: a.plan, cycle: a.cycle, amount: PS.chargeFor(a, now), currency: a.currency || pr.currency, kind: 'transfer' });
+        a.renews = from + (a.cycle === 'yearly' ? 365 : 30) * DAY; a.paidOnce = true; }
       if (patch.status) a.status = patch.status;
       await saveAccounts(list); await trackPeak(list);
     },
@@ -325,6 +325,8 @@ window.PS = window.PS || {};
   const mapHist = r => ({ id: 'h' + r.id, t: ms(r.t), me: r.me == null ? null : +r.me, c: r.c || {}, m: r.m || {}, src: r.source, ...(r.seen ? { seen: r.seen } : {}), ...(r.fx ? { fx: r.fx } : {}) });
   const HIST = 'id,product_id,t,me,c,m,source,seen,fx';
 
+  /* a sign-in that failed for another reason than the password must not say "wrong password" */
+  const authFail = e => fail(e.status === 429 ? 'too_many' : !e.status || e.status >= 500 ? 'network' : /confirm/i.test(e.message) ? 'confirm' : 'login', e.message);
   const live = {
     mode: () => 'live',
     async init(){
@@ -378,8 +380,8 @@ window.PS = window.PS || {};
       return { ok: true };
     },
     async login(email, password){
-      const { data, error } = await sb.auth.signInWithPassword({ email: String(email || '').trim(), password: password || '' });
-      if (error) throw fail(/confirm/i.test(error.message) ? 'confirm' : 'login', error.message);
+      const { data, error } = await sb.auth.signInWithPassword({ email: String(email || '').trim().toLowerCase(), password: password || '' });
+      if (error) throw authFail(error);
       sess = data.session;
       const a = await live.me();
       if (a?.status === 'suspended'){ await sb.auth.signOut(); throw fail('suspended'); }
@@ -485,7 +487,7 @@ window.PS = window.PS || {};
     apiKeyCreate: label => rpc('api_key_create', { label }), apiKeyDelete: id => rpc('api_key_delete', { kid: id }),
     async getFx(){ const { data } = await sb.from('settings').select('value').eq('key', 'fx').maybeSingle(); return data?.value || null; },
     channels: () => invoke('check-prices', { mode: 'channels' }),
-    async resetRequest(email){ const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (error) throw fail(error.status === 429 ? 'too_many' : 'server', error.message); },
+    async resetRequest(email){ const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (error) throw fail(/address_(not_authorized|invalid)/.test(error.code) || /not authorized/i.test(error.message) ? 'mail_off' : ['too_many', 'network'].includes(authFail(error).code) ? authFail(error).code : 'server', error.message); },
     async resetPassword(pw){ const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw fail(/password/i.test(error.message) ? 'pass' : 'server', error.message); PS.recovery = false; },
     async getNews(){ const { data } = await sb.from('settings').select('value').eq('key', 'news').maybeSingle(); return data?.value || {}; },
     async saveNews(v){ const { error } = await sb.from('settings').upsert({ key: 'news', value: v, updated_at: new Date().toISOString() }); if (error) throw error; },
@@ -559,14 +561,16 @@ window.PS = window.PS || {};
         const r = await fetch(cfg.supabaseUrl + '/functions/v1/admin-login', { method: 'POST',
           headers: { 'content-type': 'application/json', apikey: cfg.supabaseAnonKey, authorization: 'Bearer ' + cfg.supabaseAnonKey },
           body: JSON.stringify({ user: email, password: p || '' }) }).catch(() => null);
-        const j = r && r.ok ? await r.json().catch(() => null) : null;
+        if (!r || r.status >= 500) throw fail('network');
+        if (r.status === 429) throw fail('too_many');
+        const j = r.ok ? await r.json().catch(() => null) : null;
         if (!j?.access_token) throw fail('login');
         const { data, error } = await sb.auth.setSession({ access_token: j.access_token, refresh_token: j.refresh_token });
         if (error) throw fail('login');
         sess = data.session;
       } else {
-        const { data, error } = await sb.auth.signInWithPassword({ email, password: p || '' });
-        if (error) throw fail('login');
+        const { data, error } = await sb.auth.signInWithPassword({ email: email.toLowerCase(), password: p || '' });
+        if (error) throw authFail(error);
         sess = data.session;
       }
       if (!(await live.checkAdmin())){ await sb.auth.signOut(); sess = null; throw fail('notadmin'); }
@@ -588,7 +592,7 @@ window.PS = window.PS || {};
     async adminUpdate(id, patch){
       const cur = (await sb.from('accounts').select('cycle, status, startup').eq('id', id).maybeSingle()).data;
       // suspending / re-activating goes through billing so Stripe stops / resumes charging too
-      if (patch.status === 'suspended' || (cur?.status === 'suspended' && ['trial', 'active'].includes(patch.status))){
+      if (patch.status === 'suspended' || (cur?.status === 'suspended' && patch.status)){
         await invoke('billing', { action: 'admin_account', account_id: id, op: patch.status === 'suspended' ? 'suspend' : 'activate' }); return;
       }
       if (patch.plan){ await invoke('billing', { action: 'admin_account', account_id: id, op: 'plan', plan: patch.plan }); return; }

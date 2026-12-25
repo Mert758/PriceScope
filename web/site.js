@@ -382,7 +382,7 @@
 
   /* ---------------- CHECKOUT (buy = sign up + start the free trial) ---------------- */
   const errText = code => t({ exists: 'err.exists', login: 'err.login', suspended: 'err.suspended', pass: 'err.pass', confirm: 'err.confirm',
-    payments_not_configured: 'err.payNotReady', already_subscribed: 'err.already', capacity_full: 'err.capacity', too_many: 'err.tooMany', startup_invalid: 'co.stErrDate', transfer_off: 'err.transferOff', notadmin: 'err.notAdmin', paddle_load: 'pd.load', paddle: 'pd.load', email: 'err.email', fill: 'err.fill', network: 'err.network', code_invalid: 'x.e.code_invalid', code_monthly: 'x.e.code_monthly', live_only: 'x.e.live_only', shopify_cycle: 's.noYear', shopify_manage: 's.manage', invite_invalid: 'x.e.invite_invalid', invite_other_email: 'x.e.invite_other_email', has_subscription: 'x.e.has_subscription', already_member: 'x.e.already_member', subscription_required: 'x.e.subscription_required' }[code] || 'err.try');
+    payments_not_configured: 'err.payNotReady', already_subscribed: 'err.already', capacity_full: 'err.capacity', too_many: 'err.tooMany', startup_invalid: 'co.stErrDate', transfer_off: 'err.transferOff', notadmin: 'err.notAdmin', mail_off: 'x.e.mail_off', paddle_load: 'pd.load', paddle: 'pd.load', email: 'err.email', fill: 'err.fill', network: 'err.network', code_invalid: 'x.e.code_invalid', code_monthly: 'x.e.code_monthly', live_only: 'x.e.live_only', shopify_cycle: 's.noYear', shopify_manage: 's.manage', invite_invalid: 'x.e.invite_invalid', invite_other_email: 'x.e.invite_other_email', has_subscription: 'x.e.has_subscription', already_member: 'x.e.already_member', subscription_required: 'x.e.subscription_required' }[code] || 'err.try');
 
   const COUNTRIES = ['TR','AZ','DE','NL','GB','US','FR','ES','IT','AT','BE','CH','SE','RU','AE','SA','QA','KZ','UZ','CA','AU','OTHER'];
   const cName = c => c === 'OTHER' ? t('pay.other') : (() => { try{ return new Intl.DisplayNames([PS.locale()], { type: 'region' }).of(c); }catch{ return c; } })();
@@ -716,7 +716,7 @@
       const r = await PS.modal(`<form><h3>${t('x.forgot')}</h3><p class="small mut">${t('x.forgotP')}</p><label for="fgE">${t('co.email')}</label><input id="fgE" name="email" type="email" required value="${esc(/@/.test(el.querySelector('#liEmail').value) ? el.querySelector('#liEmail').value : '')}">
         <div class="row" style="margin-top:14px"><button class="btn p" type="submit">${t('x.send')}</button><button class="btn" type="button" data-cancel>${t('cancel')}</button></div></form>`);
       if (!r) return;
-      try{ await PS.api.resetRequest(r.email.trim()); PS.modal(`<h3>${t('x.forgot')}</h3><p>${t('x.forgotSent')}</p><button class="btn p" data-cancel>${t('ok')}</button>`); }catch(x){ PS.toast(errText(x.code)); } });
+      try{ await PS.api.resetRequest(r.email.trim()); PS.modal(`<h3>${t('x.forgot')}</h3><p>${t('x.forgotSent')}</p><button class="btn p" data-cancel>${t('ok')}</button>`); }catch(x){ const m = PS.contact?.email; PS.modal(`<h3>${t('x.forgot')}</h3><p>${errText(x.code)}</p>${m ? `<p><a href="mailto:${esc(m)}">${esc(m)}</a></p>` : ''}<button class="btn p" data-cancel>${t('ok')}</button>`); } });
     el.querySelector('#liForm').addEventListener('submit', async e => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
@@ -726,7 +726,7 @@
       const id = String(f.email || '').trim();
       if (id && !id.includes('@')){ // admin user name → admin panel
         try{ await PS.api.adminLogin(id, f.password); rem ? PS.ls.set('lastEmail', id) : PS.ls.del('lastEmail'); PS.saveCred(id, f.password, rem); return PS.go('admin'); }
-        catch(x){ return err.textContent = errText(x.code === 'notadmin' ? 'notadmin' : 'login'); } }
+        catch(x){ return err.textContent = errText(x.code); } }
       try{ const a = await PS.api.login(f.email, f.password); PS.saveCred(String(f.email).trim(), f.password, rem); afterLogin(a); }
       catch(x){ err.textContent = errText(x.code); }
     });

@@ -313,3 +313,11 @@ Site, alan adı için `deploy/build-site.sh` ile derlenir (GitHub Pages ticari s
 
 Yayın sırası: `supabase db push`, hemen ardından `supabase functions deploy check-prices shopify-webhook store-import`, en son site.
 Fiyat kontrolü bir çalışmada en çok 90 saniye okur; kalan bağlantılar sıradaki çalışmada (15 dakika sonra) devam eder.
+
+## 25. 25 Aralık hata testi
+
+- Havale ile ödeyenlerin süresi de bitince (3 gün ek süreyle) erişim kapanır; yönetici "Ödeme geldi" ile yeni dönemi onaylar (`20261226000000_transfer_periods.sql`).
+- Askıdan çıkarılan hesap, gerçekten ödenmiş süresi yoksa ücretsiz açılmaz (`billing`).
+- Giriş hataları ayrıldı: yanlış şifre, çok fazla deneme, bağlantı yok (`admin-login`, `web/api.js`).
+- Ürün, rakip ve alarm formları hatada açık kalır; `https://` yazılmamışsa eklenir.
+- **Müşterilere şifre sıfırlama e-postası gitmesi için** Supabase → Authentication → SMTP bölümüne bir e-posta hizmeti (ör. Resend, Brevo) bağlanmalıdır. Supabase'in hazır servisi yalnızca proje ekibinin adreslerine gönderir.

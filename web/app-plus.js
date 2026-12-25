@@ -185,14 +185,14 @@
   };
   const compForm = c => PS.modal(`<form><h3>${c ? t('comp.edit') : t('comp.add')}</h3>
       <label for="cN">${t('comp.name')}</label><input id="cN" name="name" required maxlength="80" value="${esc(c?.name || '')}">
-      <label for="cU">${t('comp.url')}</label><input id="cU" name="url" type="url" placeholder="https://" value="${esc(c?.url || '')}">
+      <label for="cU">${t('comp.url')}</label><input id="cU" name="url" inputmode="url" placeholder="https://" value="${esc(c?.url || '')}">
       <div class="grid g2" style="gap:0 12px"><div><label for="cC">${t('x.c.country')}</label><input id="cC" name="country" maxlength="60" value="${esc(c?.country || '')}"></div><div><label for="cI">${t('x.c.industry')}</label><input id="cI" name="industry" maxlength="80" value="${esc(c?.industry || '')}"></div>
-      <div><label for="cG">${t('x.c.cats')}</label><input id="cG" name="cats" maxlength="160" value="${esc(c?.cats || '')}"></div><div><label for="cL">${t('x.c.logo')}</label><input id="cL" name="logo" type="url" placeholder="https://" value="${esc(c?.logo || '')}"></div></div>
+      <div><label for="cG">${t('x.c.cats')}</label><input id="cG" name="cats" maxlength="160" value="${esc(c?.cats || '')}"></div><div><label for="cL">${t('x.c.logo')}</label><input id="cL" name="logo" inputmode="url" placeholder="https://" value="${esc(c?.logo || '')}"></div></div>
       <label for="cT">${t('x.c.notes')}</label><textarea id="cT" name="notes" rows="3" maxlength="2000">${esc(c?.notes || '')}</textarea>
       ${c ? `<p class="tiny mut">${t('comp.editNote')}</p>` : ''}<p class="err" id="cErr" role="alert"></p>
       <div class="row" style="margin-top:4px"><button class="btn p" type="submit">${t('save')}</button><button class="btn" type="button" data-cancel>${t('cancel')}</button></div></form>`,
     m => m.addEventListener('submit', e => {   // capture phase: runs before the modal's own submit, so a mistake keeps the form open
-      const n = m.querySelector('#cN'), u = m.querySelector('#cU'), g = m.querySelector('#cL'), dup = A.ws.competitors.some(x => x !== c && A.fold(x.name) === A.fold(n.value)), web = i => !i.value.trim() || A.okUrl(i.value);
+      const n = m.querySelector('#cN'), u = m.querySelector('#cU'), g = m.querySelector('#cL'), dup = A.ws.competitors.some(x => x !== c && A.fold(x.name) === A.fold(n.value)), web = i => { i.value = A.fixUrl(i.value); return !i.value || A.okUrl(i.value); };
       const badEl = !n.value.trim() || dup ? n : !web(u) ? u : !web(g) || (g.value.trim() && !/^https:/i.test(g.value.trim())) ? g : null;
       m.querySelector('#cErr').textContent = !badEl ? '' : badEl === n ? t(dup ? 'comp.dup' : 'err.fill') : t('err.url');
       if (badEl){ e.preventDefault(); e.stopImmediatePropagation(); badEl.setAttribute('aria-invalid', 'true'); badEl.focus(); }

@@ -35,9 +35,18 @@
     <button class="btn p" data-upgrade="${p ? p.id : ''}">${t('lock.btn', {plan: p ? t('plan.' + p.id) : ''})}</button></div>`; };
   const trialLeft = () => Math.max(0, Math.ceil((acc.trialEnds - Date.now()) / 864e5));
   /* case/accent-insensitive compare (İ/i, é/e ...) for duplicate competitor names */
-  const fold = v => String(v || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').toLowerCase();
+  const fold = PS.fold;
   /* only real web addresses (http / https) are kept for competitors and product links */
   const okUrl = v => { try{ const u = new URL(String(v).trim()); return /^https?:$/.test(u.protocol) && u.hostname.includes('.'); }catch{ return false; } };
+  /* "www.shop.com/x" is meant as a web address too */
+  const fixUrl = v => { v = String(v || '').trim(); return v && !/^[a-z]+:/i.test(v) ? 'https://' + v.replace(/^\/+/, '') : v; };
+  /* a mistake in a form is shown inside it and the form stays open: nothing that was typed is lost.
+     Runs in the capture phase, before the modal's own submit. */
+  const keepOpen = check => m => m.addEventListener('submit', e => {
+    const f = e.target, bad = check(f), er = f.querySelector('[data-err]'); er.textContent = bad ? bad[1] : '';
+    if (bad){ e.preventDefault(); e.stopImmediatePropagation(); const x = f.elements[bad[0]]; x.setAttribute('aria-invalid', 'true'); x.focus(); }
+  }, true);
+  const ERR = '<p class="err" data-err role="alert"></p>';
   const compName = id => ws.competitors.find(c => c.id === id)?.name || '?';
   /* a page that shows another product, or no longer exists, is not a competing offer: its last price is not compared */
   const offer = (p, l) => l.force || !['mismatch', 'gone'].includes(ws.status?.[p.id + '|' + l.cid]?.status);
@@ -264,8 +273,8 @@
     const r = await PS.modal(`<form><h3>${t('alarm.h')}: ${esc(p.name)}</h3>
       <label for="aT">${t('alarm.when')}</label><select id="aT" name="type">${['none', 'below', 'undercut', 'any'].map(k => `<option value="${k}" ${(p.alarm ? a.type : 'none') === k ? 'selected' : ''}>${t('alarm.' + k)}</option>`).join('')}</select>
       <label for="aV">${t('alarm.value')}</label><input id="aV" name="value" type="number" step="0.01" min="0" value="${a.value ?? ''}" placeholder="${PS.money(lowest(p) || p.me)}">
-      <p class="tiny mut">${t('alarm.note')}</p>
-      <div class="row" style="margin-top:14px"><button class="btn p" type="submit">${t('save')}</button><button class="btn" type="button" data-cancel>${t('cancel')}</button></div></form>`);
+      <p class="tiny mut">${t('alarm.note')}</p>${ERR}
+      <div class="row" style="margin-top:14px"><button class="btn p" type="submit">${t('save')}</button><button class="btn" type="button" data-cancel>${t('cancel')}</button></div></form>`, keepOpen(f => f.elements.type.value === 'below' && !(+f.elements.value.value > 0) ? ['value', t('alarm.needValue')] : null));
     if (!r) return;
     p.alarm = r.type === 'none' ? null : { type: r.type, ...(r.type === 'below' ? { value: +r.value || 0 } : {}) };
     if (p.alarm?.type === 'below' && !(p.alarm.value > 0)) return PS.toast(t('alarm.needValue'));
@@ -459,11 +468,11 @@ Goal / notes: ${f.goal || '-'}`;
       <div><label for="mBrand">${t('x.p.brand')}</label><input id="mBrand" name="brand" maxlength="60" value="${esc(p?.brand || '')}"></div>
       <div><label for="mCat">${t('x.p.cat')}</label><input id="mCat" name="cat" maxlength="60" list="dlCat" value="${esc(p?.cat || '')}"></div>
       <div><label for="mCol">${t('x.p.col')}</label><input id="mCol" name="col" maxlength="60" list="dlCol" value="${esc(p?.col || '')}"></div>
-      <div><label for="mUrl">${t('x.p.url')}</label><input id="mUrl" name="purl" type="url" placeholder="https://" value="${esc(p?.url || '')}"></div>
-      <div><label for="mImg">${t('x.p.img')}</label><input id="mImg" name="img" type="url" placeholder="https://" value="${esc(p?.img || '')}"></div>
+      <div><label for="mUrl">${t('x.p.url')}</label><input id="mUrl" name="purl" inputmode="url" placeholder="https://" value="${esc(p?.url || '')}"></div>
+      <div><label for="mImg">${t('x.p.img')}</label><input id="mImg" name="img" inputmode="url" placeholder="https://" value="${esc(p?.img || '')}"></div>
       <div><label for="mMe">${t('col.mine')} (${esc(ws.currency || '$')})</label><input id="mMe" name="me" type="number" step="0.01" min="0" required value="${p?.me ?? ''}"></div>
       <div><label for="mCost">${t('sp.cost')}</label><input id="mCost" name="cost" type="number" step="0.01" min="0" required value="${p?.cost ?? ''}"></div>
-      <div><label for="mMargin">${t('sp.margin')}</label><input id="mMargin" name="margin" type="number" step="0.5" min="0" max="95" value="${p?.margin ?? 20}"></div></div>
+      <div><label for="mMargin">${t('sp.margin')}</label><input id="mMargin" name="margin" type="number" step="0.01" min="0" max="95" value="${p?.margin ?? 20}"></div></div>
       <datalist id="dlCat">${[...new Set(ws.products.map(x => x.cat).filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('')}</datalist><datalist id="dlCol">${[...new Set(ws.products.map(x => x.col).filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
       <label for="mDesc">${t('x.p.desc')}</label><textarea id="mDesc" name="desc" rows="2" maxlength="1000">${esc(p?.desc || '')}</textarea>
       <label class="row" style="font-weight:400;gap:10px"><input type="checkbox" name="paused" ${p?.paused ? 'checked' : ''} style="width:20px;min-height:20px"> ${t('x.p.pause')}</label>
@@ -474,8 +483,15 @@ Goal / notes: ${f.goal || '-'}`;
         <label class="row tiny" style="font-weight:400;gap:8px"><input type="checkbox" name="fc_${c.id}" ${linkFor(c.id).force ? 'checked' : ''} style="width:18px;min-height:18px"> ${t('x.p.force')}</label></fieldset>`).join('') || `<p class="small mut">${t('comp.none')}</p>`}
       <h3 style="margin-top:18px">${t('alarm.h')}</h3>
       <div class="grid g2" style="gap:8px"><select name="alarmType" aria-label="${t('alarm.when')}">${['none', 'below', 'undercut', 'any'].map(k => `<option value="${k}" ${(p?.alarm?.type || 'none') === k ? 'selected' : ''}>${t('alarm.' + k)}</option>`).join('')}</select>
-        <input name="alarmValue" type="number" step="0.01" min="0" aria-label="${t('alarm.value')}" placeholder="${t('alarm.value')}" value="${p?.alarm?.value ?? ''}"></div>
-      <div class="row" style="margin-top:14px"><button class="btn p" type="submit">${t('save')}</button><button class="btn" type="button" data-cancel>${t('cancel')}</button></div></form>`);
+        <input name="alarmValue" type="number" step="0.01" min="0" aria-label="${t('alarm.value')}" placeholder="${t('alarm.value')}" value="${p?.alarm?.value ?? ''}"></div>${ERR}
+      <div class="row" style="margin-top:14px"><button class="btn p" type="submit">${t('save')}</button><button class="btn" type="button" data-cancel>${t('cancel')}</button></div></form>`, keepOpen(f => {
+      const web = i => { i.value = fixUrl(i.value); return !i.value || okUrl(i.value); };
+      if (!f.elements.name.value.trim()) return ['name', t('err.fill')];
+      const badUrl = ['purl', 'img', ...ws.competitors.map(c => 'url_' + c.id)].find(k => !web(f.elements[k]) || (k === 'img' && /^http:/i.test(f.elements[k].value)));
+      const n = f.elements.barcode.value.replace(/\D/g, '').length; if (n && ![8, 12, 13, 14].includes(n)) return ['barcode', t('x.p.barErr')];
+      if (badUrl) return [badUrl, t('err.url')];
+      if (f.elements.alarmType.value === 'below' && !(+f.elements.alarmValue.value > 0)) return ['alarmValue', t('alarm.needValue')];
+      return null; }));
     if (!res) return;
     const alarm = res.alarmType === 'none' ? null : { type: res.alarmType, ...(res.alarmType === 'below' ? { value: +res.alarmValue || 0 } : {}) };
     if (alarm?.type === 'below' && !(alarm.value > 0)) return PS.toast(t('alarm.needValue'));
@@ -917,6 +933,6 @@ ${PS.api.live ? 'Prices are read from the competitor pages the company entered, 
   };
 
   /* shared with app-plus.js */
-  PS.app = { V, prices, lowest, highest, position, posTag, compName, planOf, can, planWith, locked, save, canEdit, isBoss, okUrl, fold, notify, socInsight, productPicker, curProd, ntfText, aiErr, exportCsv, runCheck, rebind: el => bindRows(el), setMyPrice, gmSetup, showCheck, ask: q => ask(q), get chat(){ return chat; }, get busy(){ return busy; },
+  PS.app = { V, prices, lowest, highest, position, posTag, compName, planOf, can, planWith, locked, save, canEdit, isBoss, okUrl, fixUrl, fold, notify, socInsight, productPicker, curProd, ntfText, aiErr, exportCsv, runCheck, rebind: el => bindRows(el), setMyPrice, gmSetup, showCheck, ask: q => ask(q), get chat(){ return chat; }, get busy(){ return busy; },
     draw: () => draw(), get ws(){ return ws; }, get acc(){ return acc; }, set acc(v){ acc = v; }, get tab(){ return tab; }, set tab(v){ tab = v; }, get pid(){ return selPid; }, set pid(v){ selPid = v; } };
 }

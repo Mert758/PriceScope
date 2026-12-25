@@ -130,6 +130,14 @@ select public.t_ok((public.t_acc('shop@c.test')).status = 'suspended', 'a paymen
 set role authenticated; select public.t_act('owner@b.test');
 select public.t_ok((select count(*) from public.shopify_orders) = 0 and public.t_try($$select public.shopify_claim(auth.uid(),'a','b')$$) like 'permission denied%', 'customers see no orders and can not call the payment functions');
 reset role;
+-- bank transfer: the period ends, the admin confirms the next one, and no paid or free days are lost
+insert into public.admins select id from auth.users where email = 'owner@a.test' on conflict do nothing;
+update public.accounts set pay_method = 'transfer', status = 'active', comp = false, trial_ends = null, renews = now() - interval '4 days' where email = 'shop@c.test'; select public.shopify_expire();
+select public.t_ok((public.t_acc('shop@c.test')).status = 'past_due', 'a bank transfer period ends as well');
+set role authenticated; select public.t_act((select 'owner@a.test'));
+select public.admin_update_account((select id from public.accounts where email = 'shop@c.test'), '{"status":"active"}');
+reset role;
+select public.t_ok((public.t_acc('shop@c.test')).status = 'active' and (public.t_acc('shop@c.test')).renews between now() + interval '29 days' and now() + interval '31 days', 'the admin confirms the next transfer');
 set role anon; select set_config('request.uid', '', false);
 select public.t_ok(public.t_try('select 1 from public.org_members') like 'permission denied%', 'visitors read no member data');
 select public.t_ok(public.t_try($$select public.org_invite('a@b.co','viewer')$$) like 'permission denied%', 'visitors can not invite');

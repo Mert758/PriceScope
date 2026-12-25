@@ -166,6 +166,8 @@ window.PS = window.PS || {};
     onMount && onMount(m, close);
     setTimeout(() => (m.querySelector('input,select,textarea,button.p') || m.querySelector('button'))?.focus(), 30);
   });
+  /* compare without case and accents (İ/i/ı, é/e ...) */
+  PS.fold = v => String(v || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').toLowerCase();
   PS.confirm = (title, text) => PS.modal(
     `<h3>${PS.esc(title)}</h3><p>${PS.esc(text)}</p><div class="row"><button class="btn p" data-ok>${PS.t('ok')}</button><button class="btn" data-cancel>${PS.t('cancel')}</button></div>`);
 

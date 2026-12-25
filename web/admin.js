@@ -19,7 +19,7 @@
   const warnings = (D) => {
     const { accs, reqs, limits, payout } = D, now = Date.now(), w = [];
     const act = accs.filter(a => ['trial', 'active'].includes(a.status)).length, max = +limits.maxCustomers || 0;
-    if (!payout.iban && !payout.stripeEmail && !PS.shopifyOn(D.payment)) w.push(['r', t('adm.w.payout'), 'payout']);
+    if (!payout.iban && !payout.stripeEmail && !PS.shopifyOn(D.payment) && !(D.payment.transfer && D.payment.iban)) w.push(['r', t('adm.w.payout'), 'payout']);
     if (max && act >= max) w.push(['r', t('adm.w.full', {n: act, m: max}), 'settings']);
     else if (max && act >= max * 0.9) w.push(['', t('adm.w.near', {n: act, m: max}), 'settings']);
     const due = accs.filter(a => a.status === 'past_due'); if (due.length) w.push(['r', t('adm.w.pastDue', {n: due.length}), 'customers']);
@@ -230,12 +230,12 @@
   V.customers = (pr, accs) => `<h1 style="font-size:32px">${t('adm.customers')}</h1>
     <input id="custQ" placeholder="${t('adm.search')}" aria-label="${t('adm.search')}" style="max-width:360px;margin-bottom:14px">
     <div class="card"><div class="scroll"><table class="stack" id="custTbl"><thead><tr><th>${t('co.company')}</th><th>${t('co.email')}</th><th>${t('co.plan')}</th><th>${t('cycle')}</th><th class="n">${t('bill.amount')}</th><th>${t('bill.status')}</th><th>${t('adm.joined')}</th><th></th></tr></thead><tbody>
-    ${accs.map(a => `<tr data-q="${esc((a.company + ' ' + a.email).toLowerCase())}"><td><strong>${esc(a.company)}</strong><div class="tiny mut">${esc(a.name)}${a.team > 1 ? ' · 👥 ' + a.team : ''}</div>${a.payMethod === 'transfer' ? `<span class="tag">${t('pay.mTransfer')} · ${PS.payRef(a)}</span>` : ''}${a.launch ? ` <span class="tag">🎉 −${a.launch.pct}% · ${PS.date(a.launch.until)}</span>` : ''}
+    ${accs.map(a => `<tr data-q="${esc(PS.fold(a.company + ' ' + a.name + ' ' + a.email))}"><td><strong>${esc(a.company)}</strong><div class="tiny mut">${esc(a.name)}${a.team > 1 ? ' · 👥 ' + a.team : ''}</div>${a.payMethod === 'transfer' ? `<span class="tag">${t('pay.mTransfer')} · ${PS.payRef(a)}</span>` : ''}${a.launch ? ` <span class="tag">🎉 −${a.launch.pct}% · ${PS.date(a.launch.until)}</span>` : ''}
         ${a.startup ? `<div class="stadm"><span class="tag ${a.startup.status === 'pending' ? 'r' : ''}">🚀 ${t('adm.su.' + a.startup.status)}</span>
           <div class="tiny mut">${t('co.stFounded')}: ${esc(a.startup.founded || '')} · ${esc(a.startup.regNo || '')}${a.startup.proofUrl ? ` · <a href="${esc(a.startup.proofUrl)}" target="_blank" rel="noopener noreferrer">${t('adm.su.proof')}</a>` : ''}</div>
           ${a.startup.status !== 'approved' ? `<button class="btn sm p" data-sua="${a.id}" data-ok="1">${t('adm.su.approve')}</button>` : ''}${a.startup.status !== 'rejected' ? ` <button class="btn sm" data-sua="${a.id}" data-ok="0">${t('adm.su.reject')}</button>` : ''}</div>` : ''}</td><td class="small">${esc(a.email)}</td>
       <td><select data-plan="${a.id}" style="width:auto;min-height:36px;padding:4px 8px" aria-label="${t('co.plan')}">${pr.plans.map(p => `<option value="${p.id}" ${p.id === a.plan ? 'selected' : ''}>${t('plan.' + p.id)}</option>`).join('')}</select></td>
-      <td>${t('cycle.' + a.cycle)}</td><td class="n">${PS.money(a.amount, a.currency)}</td><td><span class="tag ${a.status === 'active' || a.status === 'trial' ? '' : 'r'}">${t('st.' + a.status)}</span>${a.payMethod === 'transfer' && ['pending', 'trial'].includes(a.status) ? `<div><button class="btn sm p" data-paid="${a.id}" style="margin-top:6px">${t('adm.pm.received')}</button></div>` : ''}${a.status === 'trial' && a.trialEnds ? `<div class="tiny mut">${t('trial.until', {d: PS.date(a.trialEnds)})}</div>` : ''}</td><td class="small">${PS.date(a.created)}</td>
+      <td>${t('cycle.' + a.cycle)}</td><td class="n">${PS.money(a.amount, a.currency)}</td><td><span class="tag ${a.status === 'active' || a.status === 'trial' ? '' : 'r'}">${t('st.' + a.status)}</span>${a.payMethod === 'transfer' && (['pending', 'trial', 'past_due', 'cancelled'].includes(a.status) || (a.status === 'active' && a.renews < Date.now() + 7 * DAY)) ? `<div><button class="btn sm p" data-paid="${a.id}" style="margin-top:6px">${t('adm.pm.received')}</button></div>` : ''}${a.status === 'trial' && a.trialEnds ? `<div class="tiny mut">${t('trial.until', {d: PS.date(a.trialEnds)})}</div>` : ''}</td><td class="small">${PS.date(a.created)}</td>
       <td><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-sus="${a.id}">${a.status === 'suspended' ? t('adm.activate') : t('adm.suspend')}</button><button class="btn sm" data-rm="${a.id}" aria-label="${t('delete')}">×</button></div></td></tr>`).join('') || `<tr><td colspan="8" class="mut">${t('adm.noCust')}</td></tr>`}
     </tbody></table></div></div>`;
 
@@ -349,12 +349,12 @@
       el.querySelector('#prReset').addEventListener('click', async () => { if (await PS.confirm(t('adm.resetPrices'), t('adm.resetQ'))){ await PS.api.savePricing(JSON.parse(JSON.stringify(PS.DEFAULT_PRICING))); draw(); } });
     }
     // customers
-    el.querySelector('#custQ')?.addEventListener('input', e => { const q = e.target.value.toLowerCase(); el.querySelectorAll('#custTbl tbody tr[data-q]').forEach(r => r.classList.toggle('hide', !r.dataset.q.includes(q))); });
+    el.querySelector('#custQ')?.addEventListener('input', e => { const q = PS.fold(e.target.value); el.querySelectorAll('#custTbl tbody tr[data-q]').forEach(r => r.classList.toggle('hide', !r.dataset.q.includes(q))); });
     el.querySelectorAll('[data-plan]').forEach(s => s.addEventListener('change', async () => {
       try{ await PS.api.adminUpdate(s.dataset.plan, { plan: s.value }); PS.toast(t('saved')); }catch{ PS.toast(t('err.save')); } draw(); }));
     el.querySelectorAll('[data-sus]').forEach(b => b.addEventListener('click', async () => {
       const a = accs.find(x => x.id === b.dataset.sus); if (!a) return;
-      const status = a.status === 'suspended' ? (a.trialEnds > Date.now() ? 'trial' : 'active') : 'suspended';
+      const status = a.status === 'suspended' ? (a.renews > Date.now() - 3 * DAY && a.renews !== a.trialEnds ? 'active' : a.trialEnds > Date.now() ? 'trial' : a.trialEnds || a.renews ? 'past_due' : 'pending') : 'suspended';
       const sus = status === 'suspended';
       if (!(await PS.confirm(t(sus ? 'adm.suspend' : 'adm.activate') + ': ' + a.company, t(sus ? 'adm.susQ' : 'adm.actQ', {c: a.company})))) return;
       try{ await PS.api.adminUpdate(a.id, { status }); }catch{ PS.toast(t('err.save')); } draw(); }));
@@ -420,7 +420,7 @@
       el.querySelector('#goHome').addEventListener('click', () => PS.go('home'));
       el.querySelector('#admLogin').addEventListener('submit', async e => { e.preventDefault();
         try{ await PS.api.adminLogin(e.target.u.value.trim(), e.target.p.value); PS.saveCred(e.target.u.value.trim(), e.target.p.value, PS.remember()); draw(); }
-        catch(x){ el.querySelector('#aErr').textContent = t(x.code === 'notadmin' ? 'err.notAdmin' : 'err.login'); } });
+        catch(x){ el.querySelector('#aErr').textContent = t({ notadmin: 'err.notAdmin', too_many: 'err.tooMany', network: 'err.network' }[x.code] || 'err.login'); } });
       return;
     }
     root().innerHTML = head() + `<div class="narrow mut">${t('loading')}</div>`;

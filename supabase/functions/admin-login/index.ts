@@ -26,6 +26,7 @@ Deno.serve(async (req) => {
     if (!email) { await pause(); return json({ error: "login" }, 401); }
     const anon = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await anon.auth.signInWithPassword({ email, password: pw });
+    if (error?.status === 429) return json({ error: "too_many" }, 429);
     if (error || !data.session) { await pause(); return json({ error: "login" }, 401); }
     return json({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
   } catch (e) {

@@ -147,8 +147,11 @@ Deno.serve(async (req) => {
       }
       if (op === "suspend") await admin.from("accounts").update({ status: "suspended" }).eq("id", target.id);
       else if (op === "activate") {
-        const trial = target.trial_ends && new Date(target.trial_ends).getTime() > Date.now();
-        await admin.from("accounts").update({ status: trial ? "trial" : "active" }).eq("id", target.id);
+        // back to what the customer has really paid for: a finished trial or an unpaid period does not become a paid account
+        const at = (v: string | null) => v ? new Date(v).getTime() : 0;
+        const te = at(target.trial_ends), re = at(target.renews), sub = !!target.stripe_subscription || !!tp || !!target.comp;
+        const status = re > Date.now() - 3 * DAY && re !== te ? "active" : te > Date.now() ? "trial" : sub ? "active" : te || re ? "past_due" : "pending";
+        await admin.from("accounts").update({ status }).eq("id", target.id);
       } else if (op === "delete") {
         const { error } = await admin.auth.admin.deleteUser(target.id); // cascades to the account and its data
         if (error) return json({ error: "delete_failed", detail: error.message }, 500);
