@@ -157,12 +157,15 @@
       <div class="small mut">${t('plan.orYear', {y: PS.money(PS.yearPrice(p), pr.currency)})}</div>`;
   };
 
+  /* with a Shopify product saved for this plan, "Join" opens that product page directly */
+  const joinBtn = p => { const it = PS.shopItem(PS.payCfg, p.id, cycle); return it ? `<a class="btn p" href="${esc(it.url + (it.variant ? '?variant=' + it.variant : ''))}" target="_blank" rel="noopener">${t('s.join')}</a>` : ''; };
   const pricingCards = pr => pr.plans.map(p => `<div class="card plan ${p.recommended?'hot':''}">
     <div class="row" style="justify-content:space-between"><h3 style="margin:0">${t('plan.'+p.id)}</h3>${p.recommended?`<span class="tag" style="background:var(--teal);color:var(--onp)">${t('plan.recommended')}</span>`:''}</div>
     <p class="mut small" style="margin:0">${t('plan.'+p.id+'.d')}</p>
     ${priceBlock(p, pr)}
     <ul class="small feats">${planFeatures(p).map(([f, ok]) => `<li class="${ok?'':'no'}"><span aria-hidden="true">${ok?'✓':'✕'}</span> ${esc(f)}${ok?'':` <span class="sr">(${t('plan.notIncl')})</span>`}</li>`).join('')}</ul>
-    <button class="btn ${p.recommended?'p':''}" data-buy="${p.id}">${t('plan.trialBtn', {n: pr.trialDays})}</button>
+    ${joinBtn(p)}
+    <button class="btn ${p.recommended && !PS.shopItem(PS.payCfg, p.id, cycle) ?'p':''}" data-buy="${p.id}">${t('plan.trialBtn', {n: pr.trialDays})}</button>
     <div class="tiny mut" style="text-align:center">${t('plan.trialNote', {n: pr.trialDays})}</div>
   </div>`).join('');
 
