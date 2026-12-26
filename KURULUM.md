@@ -174,12 +174,12 @@ Yeni dosyalar: `20261219030000_launch_offer.sql` ve `20261219040000_owner_admin.
 - **Sahip hesabı:** `owner_admin.sql`, sizin e-postanızı otomatik olarak admin yapar ve ona süresiz ücretsiz Pro verir (müşteri sayılmaz). Kullanıcı zaten varsa hemen uygulanır, yoksa siteden bu e-postayla kaydolduğunuz anda uygulanır. Şifre hiçbir dosyada tutulmaz; kaydolurken kendiniz belirlersiniz. E-posta onayı açıksa önce gelen e-postayı onaylayın.
 - **Admin paneli adresi:** Sitenin altındaki "Yönetici paneli" bağlantısı müşteriler görmesin diye kaldırıldı. Panele `https://SITENIZ/#admin` adresinden girin.
 - **İlk müşteriler indirimi:** Admin → Fiyatlar → "İlk müşteriler indirimi" (varsayılan: ilk 100 müşteri, ilk 3 aylık ödeme %15). Stripe'ta tekrarlayan bir kupon (`ps-launch-15-3`) otomatik oluşturulur ve 3 ay sonra normal fiyata döner. Yalnızca aylık paketlere uygulanır, girişimci fiyatıyla birleşmez.
-- **Deneme bitince ücret:** Stripe ödeme sayfası kartı satın alırken kaydeder (`payment_method_collection: always`), 7 günlük deneme bitince ilk ücreti otomatik çeker, sonra her ay/yıl yeniler. Havale seçen müşteri deneme bitince "ödeme bekliyor" durumuna geçer; parayı görünce "Havale alındı"ya basın.
+- **Deneme bitince ücret:** Stripe ödeme sayfası kartı satın alırken kaydeder (`payment_method_collection: always`), 3 günlük deneme bitince ilk ücreti otomatik çeker, sonra her ay/yıl yeniler. Havale seçen müşteri deneme bitince "ödeme bekliyor" durumuna geçer; parayı görünce "Havale alındı"ya basın.
 - **Askıya alma / silme:** Askıya alınan müşterinin Stripe tahsilatı duraklatılır, tekrar etkinleştirilince devam eder. Silinen müşterinin aboneliği hemen iptal edilir.
 
 ## Kontrol listesi
 
-- [ ] Kayıt ol → 7 günlük deneme başladı → indirme sayfası açıldı
+- [ ] Kayıt ol → 3 günlük deneme başladı → indirme sayfası açıldı
 - [ ] Rakip + ürün bağlantısı eklendi → "Fiyatları şimdi kontrol et" fiyatı okudu
 - [ ] Ürüne alarm kuruldu → telefonda alarmlar açıldı → "Test alarmı gönder" telefona geldi
 - [ ] Stripe test kartıyla (4242 4242 4242 4242) ödeme → hesap "aktif"
@@ -230,7 +230,7 @@ Canlıya almak için: `supabase db push` ve `supabase functions deploy billing c
 - **Site:** `web/config.js` bu projeye bağlı. Claude önizlemesinde site test modunda kalır, gerçek veriye dokunmaz.
 - **Sahip / admin hesabı:** Canlı sitede kendi e-postanızla **satın al / kayıt ol** yapın, gelen e-postadaki bağlantıyla doğrulayın. Doğrulanınca hesabınız otomatik olarak admin + sınırsız ücretsiz Pro olur. Admin paneline Giriş ekranında kullanıcı adı `Admin.123.!!` ve **kendi hesap şifrenizle** girersiniz; ilk girişte Ayarlar'dan kullanıcı adını değiştirin.
 - **Henüz sizin eklemeniz gerekenler (isteğe bağlı):**
-  - Gerçek ödeme için Stripe: Supabase → Edge Functions → Secrets → `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`; Stripe'ta webhook adresi `https://ywqpeawizntolifjddud.supabase.co/functions/v1/stripe-webhook`. Bunlar olmadan müşteriler sadece 7 günlük ücretsiz denemeyi başlatabilir.
+  - Gerçek ödeme için Stripe: Supabase → Edge Functions → Secrets → `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`; Stripe'ta webhook adresi `https://ywqpeawizntolifjddud.supabase.co/functions/v1/stripe-webhook`. Bunlar olmadan müşteriler sadece 3 günlük ücretsiz denemeyi başlatabilir.
   - Telefon alarmları için VAPID anahtarları (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` secret + `config.js` içine public anahtar).
   - E-posta: Supabase'in kendi e-posta servisi saatte birkaç e-postayla sınırlıdır. Çok kayıt bekliyorsanız Authentication → Emails → SMTP'den kendi e-posta servisinizi bağlayın.
   - Authentication → URL Configuration → Site URL'yi yayınlanan site adresi yapın (doğrulama e-postasındaki bağlantı oraya gider).

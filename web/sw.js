@@ -1,5 +1,5 @@
 /* PriceScope service worker: offline shell + phone price alarms (Web Push) */
-const CACHE = 'pricescope-v12';
+const CACHE = 'pricescope-v13';
 const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'i18n.js', 'i18n-v3.js', 'i18n-es.js', 'i18n-it.js', 'i18n-ru.js', 'i18n-ar.js', 'i18n-extra.js', 'i18n-v4.js', 'i18n-v5.js', 'i18n-v6.js', 'i18n-v7.js', 'i18n-v8.js', 'i18n-v9.js',
   'core.js', 'api.js', 'site.js', 'shopify.js', 'stats.js', 'app.js', 'app-plus.js', 'core-hud.js', 'hud.js', 'hud.css', 'admin.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 

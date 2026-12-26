@@ -62,3 +62,17 @@ for (const line of X.trim().split('\n')){
   L.forEach((l, i) => { if (PS.I18N[l] && v[i]) PS.I18N[l][k] = v[i]; });
 }
 })();
+/* start anywhere: no launch country */
+{
+  const m = {
+    tr: {"home.globalH": "Her yerden başla, dünyaya açıl", "glob.g4.d": "Buradan da başlayabilirsiniz"},
+    en: {"home.globalH": "Start anywhere, grow worldwide", "glob.g4.d": "You can start here too"},
+    de: {"home.globalH": "Überall starten, weltweit wachsen", "glob.g4.d": "Auch hier können Sie starten"},
+    fr: {"home.globalH": "Démarrez partout, grandissez dans le monde", "glob.g4.d": "Vous pouvez aussi démarrer ici"},
+    es: {"home.globalH": "Empieza donde quieras, crece en todo el mundo", "glob.g4.d": "También puedes empezar aquí"},
+    it: {"home.globalH": "Parti da dove vuoi, cresci nel mondo", "glob.g4.d": "Puoi iniziare anche da qui"},
+    ru: {"home.globalH": "Начните где угодно, растите по всему миру", "glob.g4.d": "Здесь тоже можно начать"},
+    ar: {"home.globalH": "ابدأ من أي مكان، وانمُ حول العالم", "glob.g4.d": "يمكنك البدء من هنا أيضًا"},
+  };
+  for (const l in m) if (PS.I18N[l]) Object.assign(PS.I18N[l], m[l]);
+}

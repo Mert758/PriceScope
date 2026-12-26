@@ -325,7 +325,7 @@
       <div>
         <h2>${t('home.globalH')}</h2>
         <p>${t('home.globalP')}</p>
-        <div class="steps" style="margin:18px 0">${['g1','g2','g3','g4'].map(g => `<div><strong>${t('glob.'+g)}</strong><p class="small mut" style="margin:0">${t('glob.'+g+'.d')}</p></div>`).join('')}</div>
+        <div class="steps" style="margin:18px 0">${['g2','g3','g4'].map(g => `<div><strong>${t('glob.'+g)}</strong><p class="small mut" style="margin:0">${t('glob.'+g+'.d')}</p></div>`).join('')}</div>
         <p class="small mut">${t('home.legal')}</p>
       </div>
       <div class="mapimg"><img src="img/global.jpg" alt="${t('img.global')}"></div>

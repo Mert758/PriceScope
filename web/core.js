@@ -16,13 +16,13 @@ window.PS = window.PS || {};
   PS.DEFAULT_PRICING = {
     v: 2,
     currency: '$',
-    trialDays: 7,
+    trialDays: 3,
     plans: [
       { id:'basic',  monthly:10, yearly:99.99, products:50,    competitors:3,   freq:'daily',  features:{ smart:false, reports:false, ai:false, api:false, startup:false, stores:true }, extras:[] },
       { id:'growth', monthly:20, yearly:219.99, products:500,   competitors:10,  freq:'hourly', features:{ smart:true,  reports:true,  ai:false, api:false, startup:true, stores:true }, extras:[], recommended:true },
       { id:'pro',    monthly:30, yearly:299.99, products:10000, competitors:999, freq:'15min',  features:{ smart:true,  reports:true,  ai:true,  api:true, startup:true, stores:true }, extras:[] }
     ],
-    rev: 3,
+    rev: 4,
     // discount for newly founded companies: Pro monthly at a lower price, with proof of founding date
     startup: { enabled: true, plan: 'pro', monthly: 22.99, maxMonths: 24 },
     // launch offer: the first {limit} customers pay {pct}% less for their first {months} monthly payments
@@ -38,6 +38,7 @@ window.PS = window.PS || {};
       const fix = (id, from, to) => { const x = p.plans.find(q => q.id === id); if (x && +x.yearly === from) x.yearly = to; };
       fix('basic', 100, 99.99); fix('pro', 300, 299.99); p.rev = 3;
     }
+    if (p.rev < 4){ if (+p.trialDays === 7) p.trialDays = 3; p.rev = 4; }   // rev 4: the free trial is 3 days
     p.startup = { ...PS.DEFAULT_PRICING.startup, ...(p.startup || {}) };
     p.launch = { ...PS.DEFAULT_PRICING.launch, ...(p.launch || {}) };
     p.country = { ...PS.DEFAULT_PRICING.country, ...(p.country || {}) };
@@ -216,6 +217,8 @@ window.PS = window.PS || {};
     const D = PS.I18N || {};
     let s = (D[PS.lang] && D[PS.lang][k]) ?? (D.en && D.en[k]) ?? (D.tr && D.tr[k]) ?? k;
     if (vars) s = s.replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? '');
+    // Russian: 1 день, 3 дня, 7 дней
+    if (vars && PS.lang === 'ru') s = s.replace(/(\d+) дней/g, (m, d) => d % 100 > 10 && d % 100 < 15 ? m : d % 10 === 1 ? d + ' день' : d % 10 > 1 && d % 10 < 5 ? d + ' дня' : m);
     return s;
   };
   PS.applyLang = () => { document.documentElement.lang = PS.lang; document.documentElement.dir = PS.lang === 'ar' ? 'rtl' : 'ltr'; };
