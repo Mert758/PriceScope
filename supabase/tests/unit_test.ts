@@ -1,6 +1,6 @@
 // deno test -A supabase/tests/unit_test.ts
 import { assertEquals } from "jsr:@std/assert@1";
-import { extractAvailability, extractIdent, extractPrice, normalizeNumber } from "../functions/_shared/parse.ts";
+import { extractAvailability, extractIdent, extractPrice, isListPage, normalizeNumber } from "../functions/_shared/parse.ts";
 import { robotsAllows, robotsRules } from "../functions/_shared/fetcher.ts";
 import { evaluate } from "../functions/check-prices/evaluate.ts";
 import { suggest } from "../functions/_shared/workspace.ts";
@@ -98,4 +98,21 @@ Deno.test("ProductGroup: price and stock of the variants (Shopify sizes / colour
   if (extractAvailability(page(["OutOfStock", "InStock"])) !== "in") throw new Error("one size left = in stock");
   if (extractAvailability(page(["OutOfStock", "OutOfStock"])) !== "out") throw new Error("no size left = out of stock");
   if (extractIdent(page(["InStock"])).gtin) throw new Error("one size's barcode is not the product's barcode");
+});
+
+Deno.test("a removed product that leads to a category page has no price", () => {
+  const P = (n: string, p: number) => ({ "@type": "ListItem", item: { "@type": "Product", name: n, offers: { "@type": "Offer", price: p, priceCurrency: "TRY" } } });
+  const cat = `<script type="application/ld+json">${JSON.stringify({ "@type": ["WebPage", "CollectionPage"], mainEntity: { "@type": "ItemList", itemListElement: [P("A", 899), P("B", 799)] } })}</script><span itemprop="price">899</span>`;
+  assertEquals([extractPrice(cat), isListPage(cat), extractAvailability(cat), extractIdent(cat)], [null, true, null, {}]);
+  // a product page with a "similar products" list keeps its own price
+  const own = cat + `<script type="application/ld+json">${JSON.stringify({ "@type": "Product", name: "X", offers: { price: 5000, priceCurrency: "TRY" } })}</script>`;
+  assertEquals([extractPrice(own)?.price, isListPage(own)], [5000, false]);
+});
+
+Deno.test("Shopify: the currency the shop shows wins over a wrong one in the structured data", () => {
+  const ld = `<script type="application/ld+json">{"@type":"Product","offers":{"price":104,"priceCurrency":"USD"}}</script>`;
+  const eur = `<script>Shopify.currency = {"active":"EUR","rate":"0.94"};</script>`, og = `<meta property='og:price:amount' content='104,95'><meta property='og:price:currency' content='EUR'>`;
+  assertEquals(extractPrice(ld + eur + og), { price: 104.95, currency: "EUR", source: "meta" });
+  assertEquals(extractPrice(ld + eur), { price: 104, currency: "EUR", source: "jsonld" });
+  assertEquals(extractPrice(ld + eur.replace("EUR", "USD") + og.replace("EUR", "USD")), { price: 104, currency: "USD", source: "jsonld" });
 });

@@ -77,17 +77,24 @@ function walk(node: unknown, out: J[]) {
   if (!node || typeof node !== "object") return;
   const o = node as J;
   out.push(o);
-  for (const k of ["@graph", "mainEntity", "itemListElement", "item"]) if (o[k]) walk(o[k], out);
+  // products inside a list belong to a category / "similar products" list, not to the page itself
+  const list = isType(o, "itemlist");
+  for (const k of ["@graph", "mainEntity", "itemListElement", "item"]) if (o[k]) { const from = out.length; walk(o[k], out); if (list) for (let i = from; i < out.length; i++) listed.add(out[i]); }
+}
+const listed = new WeakSet<J>();
+/** a category / search page: its structured data only describes a list of products (e.g. a removed product that redirects there) */
+export function isListPage(html: string): boolean {
+  const nodes = ldNodes(html), products = nodes.filter((n) => isType(n, "product") || isType(n, "productgroup"));
+  return products.length > 1 && products.every((n) => listed.has(n));
+}
+function ldNodes(html: string): J[] {
+  const re = /<script[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi, nodes: J[] = [];
+  for (const m of html.matchAll(re)) { try { walk(JSON.parse(m[1].trim()), nodes); } catch { /* broken JSON-LD blocks are common; skip them */ } }
+  return nodes;
 }
 
 export function fromJsonLd(html: string): Found | null {
-  const re = /<script[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi;
-  const nodes: J[] = [];
-  for (const m of html.matchAll(re)) {
-    try {
-      walk(JSON.parse(m[1].trim()), nodes);
-    } catch { /* broken JSON-LD blocks are common; skip them */ }
-  }
+  const nodes = ldNodes(html).filter((n) => !listed.has(n));
   const products = nodes.filter((n) => isType(n, "product") || isType(n, "productgroup"));
   for (const p of products) {
     // sizes / colours (Shopify and others): the prices are in ProductGroup.hasVariant[].offers; the lowest one is used
@@ -126,7 +133,17 @@ export function fromMicrodata(html: string): Found | null {
 }
 
 export function extractPrice(html: string): Found | null {
-  return fromJsonLd(html) ?? fromMeta(html) ?? fromMicrodata(html);
+  const r = fromJsonLd(html);
+  // Shopify shows other countries their own currency, but some themes keep the home currency in the structured data
+  // ("104.95 USD" for a price of 104.95 EUR). The currency the shop really uses on this page wins.
+  const active = html.match(/Shopify\.currency\s*=\s*\{\s*"active"\s*:\s*"([A-Z]{3})"/)?.[1];
+  if (r && active && r.currency && r.currency.toUpperCase() !== active) {
+    const m = fromMeta(html);
+    return m && m.currency?.toUpperCase() === active ? m : { ...r, currency: active };
+  }
+  if (r) return r;
+  if (isListPage(html)) return fromMeta(html);   // never a price of some other product in the list
+  return fromMeta(html) ?? fromMicrodata(html);
 }
 
 /** Rating, number of reviews and units sold, when the page publishes them.
@@ -175,12 +192,7 @@ export function extractSocial(html: string): Social {
   return out;
 }
 
-const productNodes = (html: string): J[] => {
-  const re = /<script[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi;
-  const nodes: J[] = [];
-  for (const m of html.matchAll(re)) { try { walk(JSON.parse(m[1].trim()), nodes); } catch { /* skip */ } }
-  return nodes.filter((n) => isType(n, "product") || isType(n, "productgroup"));
-};
+const productNodes = (html: string): J[] => ldNodes(html).filter((n) => !listed.has(n) && (isType(n, "product") || isType(n, "productgroup")));
 
 /** Can the product be bought? Only what the page itself states; null when it doesn't say. */
 export function extractAvailability(html: string): "in" | "out" | null {

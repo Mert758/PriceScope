@@ -3,7 +3,7 @@
 //  - called by a signed-in customer ("Check now") -> only that customer's account
 import { json, preflight } from "../_shared/http.ts";
 import { admin, getAccount, getPricing, isActive, orgOf, planOf, userFrom, type Account, type Pricing } from "../_shared/db.ts";
-import { cleanGtin, extractAvailability, extractIdent, extractPrice, extractSocial, type Ident, type Social } from "../_shared/parse.ts";
+import { cleanGtin, extractAvailability, extractIdent, extractPrice, extractSocial, isListPage, type Ident, type Social } from "../_shared/parse.ts";
 import { fetchPage } from "../_shared/fetcher.ts";
 import { pt, pushReady, sendPush } from "../_shared/push.ts";
 import { emailReady, sendEmail } from "../_shared/email.ts";
@@ -101,7 +101,7 @@ async function checkAccount(acc: Account, pr: Pricing, fx: Fx | null, until: num
       if (mine && ident.gtin && mine !== ident.gtin && !l.force) {
         st = { status: "mismatch", error: "different barcode on the page: " + ident.gtin, ident }; // another product: not comparable
       } else if (!r) {
-        st = avail === "out" ? { status: "out", ident } : { status: "error", error: "no price found on page", ident };
+        st = avail === "out" ? { status: "out", ident } : isListPage(html) ? { status: "gone", error: "the link leads to a list of products (product removed?)" } : { status: "error", error: "no price found on page", ident };
       } else {
         const pageCur = curCode(r.currency) || myCur, k = rate(fx, pageCur, myCur);
         if (k == null) st = { status: "error", error: `price is in ${pageCur}, no exchange rate to ${myCur || cur}`, source: r.source, price: r.price, cur: pageCur, ident };
