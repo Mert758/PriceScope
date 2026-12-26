@@ -36,7 +36,7 @@
     const c = String(o.c || '').trim(); return { u: String(o.u), k: /^https?:\/\//i.test(o.k) ? String(o.k) : '', p: num(String(o.p).replace(/[^\d.,]/g, '')), c: CODE[c] || (/^[A-Za-z]{3}$/.test(c) ? c.toUpperCase() : '') }; }catch{ return null; } };
 
   Q.banner = c => { const n = Q.need(c), old = n.filter(x => !(x.l.price > 0) || !x.l.hand || Date.now() - x.l.hand > 2 * DAY).length; return n.length ? `<div class="notice row" id="qpBar" style="justify-content:space-between;gap:12px;margin:0 0 16px"><span style="flex:1;min-width:240px"><strong>${t('qp.h')}: ${n.length}</strong>${old ? ` <span class="tag r">${t('qp.old', { n: old })}</span>` : ''}<br><span class="small">${t('qp.p')}</span></span><button type="button" class="btn p ed" id="qpOpen">${t('qp.btn')}</button></div>` : ''; };
-  Q.after = c => { document.getElementById('qpOpen')?.addEventListener('click', () => Q.open(c)); if (Q.busy) return; const g = take(); if (g) Q.open(c, g); };
+  Q.after = c => { document.getElementById('qpOpen')?.addEventListener('click', () => Q.open(c)); document.querySelector('[data-qpadd]')?.addEventListener('click', () => Q.add(c)); if (Q.busy) return; const g = take(); if (g) Q.open(c, g); };
 
   Q.open = async (c, got) => {
     const acc = code(c.ws.currency), fx = await Promise.resolve(PS.api.getFx?.()).catch(() => null), R = fx?.rates || null, can = x => x === acc || !!(R && R[x] && R[acc]);
@@ -62,6 +62,25 @@
     done.forEach(p => { p.hist = p.hist || []; p.hist.push({ t: Date.now(), me: p.me, c: Object.fromEntries(p.links.filter(l => l.price > 0).map(l => [l.cid, l.price])) }); });
     if (n) await c.save(); PS.toast(bad ? t('qp.bad', { n: bad }) : t('qp.done', { n })); c.draw();
   };
+  /* one price by hand: any product, any store, also a new one; no link needed */
+  Q.addBtn = () => `<button type="button" class="btn ed" data-qpadd>${t('qp.add')}</button>`;
+  Q.add = async c => { const ws = c.ws; if (!ws.products.length) return PS.toast(t('qp.needProd'));
+    const acc = code(ws.currency), fx = await Promise.resolve(PS.api.getFx?.()).catch(() => null), R = fx?.rates || null, cur = [acc, 'TRY', 'USD', 'EUR', 'GBP'].filter((x, i, l) => l.indexOf(x) === i && (x === acc || (R && R[x] && R[acc])));
+    const r = await PS.modal(`<form class="qpadd"><h3>${t('qp.add')}</h3><p class="small mut">${t('qp.addP')}</p>
+      <label for="qaP">${t('col.product')}</label><select id="qaP" name="pid">${ws.products.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
+      <label for="qaS">${t('qp.store')}</label><select id="qaS" name="cid">${ws.competitors.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}<option value="+">${t('qp.newStore')}</option></select>
+      <div id="qaNew" ${ws.competitors.length ? 'hidden' : ''}><label for="qaN">${t('qp.storeName')}</label><input id="qaN" name="store" maxlength="60"></div>
+      <label for="qaV">${t('col.price')}</label><div class="row" style="gap:8px;flex-wrap:nowrap"><input id="qaV" name="price" inputmode="decimal" autocomplete="off" required placeholder="1299,90" style="flex:1">${cur.length > 1 ? `<select name="cur" aria-label="${t('qp.cur')}" style="width:96px">${cur.map(x => `<option>${x}</option>`).join('')}</select>` : `<span>${esc(ws.currency || acc)}</span>`}</div>
+      <label for="qaU">${t('qp.link')}</label><input id="qaU" name="url" type="url" placeholder="https://">
+      <div class="row" style="margin-top:14px"><button class="btn p" type="submit">${t('save')}</button><button class="btn" type="button" data-cancel>${t('cancel')}</button></div></form>`,
+      m => { const s = m.querySelector('#qaS'), n = m.querySelector('#qaNew'), i = n.querySelector('input'), up = () => { n.hidden = s.value !== '+'; i.required = !n.hidden; }; s.addEventListener('change', up); up(); });
+    if (!r) return; let v = num(r.price); if (!v) return PS.toast(t('qp.bad', { n: 1 })); if (r.cur && r.cur !== acc) v = v / R[r.cur] * R[acc]; v = Math.round(v * 100) / 100;
+    const p = ws.products.find(x => x.id === r.pid), url = r.url.trim(); let cid = r.cid; if (!p) return;
+    if (cid === '+'){ const name = r.store.trim(); if (!name) return PS.toast(t('err.fill')); const same = ws.competitors.find(x => x.name.trim().toLowerCase() === name.toLowerCase());
+      if (same) cid = same.id; else { const max = c.planOf?.().competitors; if (max && ws.competitors.length >= max) return PS.toast(t('limit.comps')); cid = PS.uid('c'); ws.competitors.push({ id: cid, name, url: url ? new URL(url).origin : '' }); } }
+    let l = p.links.find(x => x.cid === cid); if (!l) p.links.push(l = { cid, url: '', price: 0 }); if (url) l.url = url; l.price = v; l.hand = Date.now();
+    p.hist = p.hist || []; p.hist.push({ t: Date.now(), me: p.me, c: Object.fromEntries(p.links.filter(x => x.price > 0).map(x => [x.cid, x.price])) });
+    if ((await c.save()) !== false) PS.toast(t('qp.done', { n: 1 })); c.draw(); };
   /* the bookmark is for dragging; a click here would only read PriceScope's own page */
   document.addEventListener('click', e => { if (e.target.closest?.('#qpBm')){ e.preventDefault(); PS.toast(t('qp.drag')); } });
   /* product form: say at once that this shop is updated by hand */

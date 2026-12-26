@@ -127,6 +127,13 @@ update public.accounts set renews = now() - interval '4 days' where email = 'sho
 select public.t_ok((public.t_acc('shop@c.test')).status = 'past_due', 'then unpaid accounts are locked');
 update public.accounts set status = 'suspended' where email = 'shop@c.test'; select public.t_ord('4', 'shop@c.test', '77', 'growth');
 select public.t_ok((public.t_acc('shop@c.test')).status = 'suspended', 'a payment never lifts a suspension');
+-- a closed account: its order can not open a new one, only a hash of the address stays
+insert into auth.users (email, raw_user_meta_data) values ('bye@e.test', '{"name":"B","company":"B Ltd"}');
+select public.t_ord('70', 'bye@e.test', '70', 'pro'); select public.t_ok((public.t_acc('bye@e.test')).status = 'active', 'bought before closing');
+delete from auth.users where email = 'bye@e.test'; select public.t_ok((public.t_acc('bye@e.test')).id is null and (select count(*) from public.payments where ref = 'shopify-70') = 1, 'closing deletes the account, the payment record stays');
+insert into auth.users (email, raw_user_meta_data) values ('bye@e.test', '{"name":"B","company":"B Ltd"}');
+select public.t_ok(not public.shopify_claim((public.t_acc('bye@e.test')).id, 'bye@e.test', '#70') and (public.t_acc('bye@e.test')).status <> 'active', 'the old order opens nothing again');
+set role authenticated; select public.t_ok(public.t_try('select 1 from public.closed_accounts') like 'permission denied%', 'nobody reads the closed accounts'); reset role;
 -- launch offer: places go down with the sales that used the code
 update public.accounts set launch = null;
 insert into public.settings (key, value) values ('payment', '{}') on conflict (key) do nothing;

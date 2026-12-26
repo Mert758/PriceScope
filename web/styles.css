@@ -296,3 +296,6 @@ details>summary{cursor:pointer;min-height:28px}details[open]>summary{margin-bott
 /* text on filled buttons and badges always readable: red = white text, main button = its own text colour */
 :root{--clfill:#c02f2f}.btn.c,.adm-badge,.side .cnt{background:var(--clfill);border-color:var(--clfill);color:#fff}
 .adm .top .btn.p{color:var(--onp)}.adm .top .btn:not(.p){background:var(--card);color:var(--ink)}
+
+/* the recommended plan stands out: white card, black text, also in dark mode */
+:root .card.plan.hot{--card:#fff;--bg:#fff;--bg2:#f1f1f2;--ink:#111;--mut:#55555b;--line:#cfcfd3;--teal:#1d4ed8;--onp:#fff;--claret:#c02f2f;--glow:transparent;background:#fff;color:#111}.plan.hot .btn:not(.p){border-color:#8f8f95}

@@ -443,7 +443,7 @@ Goal / notes: ${f.goal || '-'}`;
         <button class="btn" type="submit" style="margin-top:12px">${t('save')}</button>
       </form>
       ${PS.requestForm({ name: acc.name, email: acc.email, title: t('req.appH'), sub: t('req.appP') })}
-      <div class="card"><h3>${t('bill.danger')}</h3><p class="small mut">${t('bill.cancelP')}</p><button class="btn c" id="cancelSub" ${acc.status === 'cancelled' ? 'disabled' : ''}>${t('bill.cancel')}</button></div>
+      ${PS.account.plan(acc)}
     </div>`;
   };
 
@@ -627,8 +627,7 @@ Goal / notes: ${f.goal || '-'}`;
       const company = el.querySelector('#acCompany').value.trim().slice(0, 80);
       if (!company){ el.querySelector('#acCompany').focus(); return PS.toast(t('err.company')); }
       await updateAcc({ company, name: el.querySelector('#acName').value.trim() || acc.name }); PS.toast(t('saved')); draw(); });
-    el.querySelector('#cancelSub')?.addEventListener('click', async () => { if (acc.payMethod === 'shopify' && acc.status === 'active') return PS.shop.manage(); if (await PS.confirm(t('bill.cancel'), t('bill.cancelQ'))){ try{ const r = await PS.api.cancel(); acc = await PS.api.me(); PS.toast(r?.at_period_end ? t('bill.cancelEnd', {d: PS.date(acc.renews)}) : t('saved')); }catch{ PS.toast(t('err.save')); } // cancelled at once (no paid period left): back to the locked screen
-      acc.status === 'cancelled' ? PS.render() : draw(); } });
+    PS.account.bind(el, { get acc(){ return acc; }, exportCsv: ws.products.length ? exportCsv : null, done: () => PS.render() });
     el.querySelector('#agentFab').addEventListener('click', () => can('ai') ? PS.agentToggle() : PS.modal(locked('ai').replace('class="lock"', 'class="lock" style="border:0;margin:0"'), (m, close) => m.querySelector('[data-upgrade]')?.addEventListener('click', () => { close(null); upgradeTo('ai'); })));
     el.querySelectorAll('[data-upgrade]').forEach(b => b.addEventListener('click', () => { const p = pricing.plans.find(x => x.id === b.dataset.upgrade); if (p) changeSub(p.id, acc.cycle); }));
   };
@@ -892,7 +891,7 @@ ${PS.api.live ? 'Prices are read from the competitor pages the company entered, 
       if (inactive(acc)){ // no free use without a purchase
         root().innerHTML = `<div class="lockpage card">${PS.icon.lock.replace('<svg', '<svg width="40" height="40" style="color:var(--claret)"')}
           <h1 style="font-size:30px;margin-top:12px">${t('lockApp.h')}</h1><p class="mut">${t('lockApp.' + (acc.status === 'pending' ? 'pending' : 'ended'))}</p>
-          <div class="row" style="justify-content:center"><button class="btn p" id="toBuy">${t('lockApp.btn')}</button><button class="btn" id="lo">${t('app.logout')}</button></div>${PS.shop.box(acc, pricing)}</div>`; PS.shop.bind(root(), acc);
+          <div class="row" style="justify-content:center"><button class="btn p" id="toBuy">${t('lockApp.btn')}</button><button class="btn" id="lo">${t('app.logout')}</button></div>${PS.shop.box(acc, pricing)}${acc.comp ? '' : `<p style="margin:22px 0 0"><button class="btn sm" data-acclose>${t('ac.closeBtn')}</button></p>`}</div>`; PS.account.bind(root(), { acc, done: () => PS.render() }); PS.shop.bind(root(), acc);
         root().querySelector('#toBuy').addEventListener('click', () => PS.go('checkout'));
         root().querySelector('#lo').addEventListener('click', async () => { await PS.api.logout(); PS.go('home'); });
         return;

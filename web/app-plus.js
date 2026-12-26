@@ -90,7 +90,7 @@
       + (list.length > shown ? `<button class="btn sm" id="pMore" style="margin-top:12px">${t('x.more')} (${list.length - shown})</button>` : '');
   };
   V.products = () => `<div class="row" style="justify-content:space-between">${H1(t('tab.products'))}
-      <div class="row" style="gap:8px"><button class="btn ed" id="csvIn">${t('x.csvIn')}</button>${A.ws.products.length ? `<button class="btn" id="csvProd">${PS.icon.download} ${t('x.csvProd')}</button><button class="btn" id="csvOut">${PS.icon.download} ${t('x.csvHist')}</button>` : ''}<button class="btn p ed" id="addProd">${t('prod.add')}</button></div></div>
+      <div class="row" style="gap:8px"><button class="btn ed" id="csvIn">${t('x.csvIn')}</button>${A.ws.products.length ? `<button class="btn" id="csvProd">${PS.icon.download} ${t('x.csvProd')}</button><button class="btn" id="csvOut">${PS.icon.download} ${t('x.csvHist')}</button>` : ''}${PS.quick.addBtn()}<button class="btn p ed" id="addProd">${t('prod.add')}</button></div></div>
     <p class="mut">${t('prod.limit', { n: A.ws.products.length, max: A.planOf().products ? PS.num(A.planOf().products) : '∞' })}</p>${A.canEdit() ? PS.quick.banner(A) : ''}
     <div class="row filters"><input type="search" id="pfQ" placeholder="${t('x.search')}" aria-label="${t('x.search')}" value="${esc(pf.q)}">
       <select id="pfCat" aria-label="${t('x.p.cat')}">${opt('', t('x.p.cat') + ': ' + t('all'), pf.cat)}${uniq('cat').map(c => opt(c, c, pf.cat)).join('')}</select>
@@ -315,6 +315,7 @@
         <label for="sTz">${t('x.s.tz')}</label><select id="sTz" name="tz">${opt('', t('x.s.tzAuto', { z: Intl.DateTimeFormat().resolvedOptions().timeZone }), A.ws.tz || '')}${zones.map(z => opt(z, z.replace(/_/g, ' '), A.ws.tz)).join('')}</select>
         <button class="btn p ed" type="submit" style="margin-top:14px">${t('save')}</button></form>
       <div class="card"><h3>${t('x.s.fx')}</h3>${fx?.rates ? `<p class="small mut">${t('x.s.fxP', { s: esc(fx.source), d: esc(fx.asOf), f: PS.dt(fx.fetched, true) })}</p>${table([[t('x.s.cur')], [`1 = … ${esc(mine)}`, 'n']], CURS.filter(c => c[1] !== mine && fx.rates[c[1]] && fx.rates[mine]).map(c => ['1 ' + c[1], PS.num(fx.rates[mine] / fx.rates[c[1]], 4) + ' ' + esc(mine)]))}` : `<p class="small mut">${t(PS.api.live ? 'x.s.fxNone' : 'x.e.live_only')}</p>`}<p class="tiny mut">${t('x.s.fxNote')}</p></div>
+      ${PS.account.cards(A.acc)}
       <div class="card"><h3>API</h3><p class="small mut">${t('x.s.apiP')}</p>${!A.can('api') ? (api ? `<button class="btn sm" data-upgrade="${api.id}">${t('lock.btn', { plan: t('plan.' + api.id) })}</button>` : '') : !A.isBoss() ? `<p class="small">${t('x.bossOnly')}</p>` : `<div id="keyBox"></div>`}</div>
     </div>`; };
   const fillKeys = async () => {

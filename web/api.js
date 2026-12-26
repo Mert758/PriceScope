@@ -99,6 +99,7 @@ window.PS = window.PS || {};
       if (list.find(a => a.email === email)) throw fail('exists');
       const acc = { id: PS.uid('a'), email, pass: await PS.hash(f.password), company: (f.company || '').trim() || f.name.trim(), name: f.name.trim(), site: (f.site || '').trim(), sector: f.sector,
         plan: f.plan, cycle: f.cycle, amount: 0, currency: '$', status: 'pending', created: Date.now(), trialEnds: null, renews: null };
+      if (((await store.get('closed').catch(() => null))?.h || []).includes(await PS.hash('closed:' + email))) acc.trialEnds = 1;   // had a trial before closing the old account
       if (f.startup){
         const pr = await local.getPricing();
         if (!PS.startupOk(f.startup.founded, pr) || String(f.startup.regNo || '').trim().length < 3) throw fail('startup_invalid');
@@ -220,6 +221,11 @@ window.PS = window.PS || {};
       await saveAccounts(list);
     },
     async cancel(){ await local.updateProfile({ status: 'cancelled' }); },
+    /* the customer closes the account: everything is deleted, only payment records stay */
+    async closeAccount(email){ const list = await accounts(), a = list.find(x => x.id === session.get()); if (!a) throw fail('login'); if (a.comp) throw fail('self_delete');
+      if (String(email).trim().toLowerCase() !== a.email) throw fail('email_mismatch');
+      const old = (await store.get('closed')) || {}; await store.set('closed', { h: [...new Set([...(old.h || []), await PS.hash('closed:' + a.email)])].slice(-5000) });   // so the free trial can't be repeated
+      await saveAccounts(list.filter(x => x !== a)); try{ await store.del('ws_' + a.id); }catch{} session.clear(); },
     async capacityOk(){ const max = +((await store.get('admin_limits'))?.maxCustomers || 0); return !(max > 0 && activeCount(await accounts()) >= max); },
     async storeProducts(platform, origin){ // test mode: read the store's public catalogue straight from the browser
       const r = await fetch(origin + PS.storePath(platform), { headers: { accept: 'application/json' } });
@@ -514,6 +520,7 @@ window.PS = window.PS || {};
     },
     async changePlan(planId, cycle){ await invoke('billing', { action: 'change', plan: planId, cycle }); },
     async cancel(){ return invoke('billing', { action: 'cancel' }); },
+    async closeAccount(email){ await invoke('billing', { action: 'close_account', email }); try{ await sb.auth.signOut({ scope: 'local' }); }catch{} sess = null; },
     async capacityOk(){ const { data, error } = await sb.rpc('capacity_ok'); return error ? true : data !== false; },
     paddleSetup: o => invoke('billing', { action: 'paddle_setup', ...o }),
     shopifySetup: o => invoke('billing', { action: 'shopify_setup', ...o }),

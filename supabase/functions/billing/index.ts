@@ -9,6 +9,9 @@ import { paddleApi, paddleDiscount, paddleOn, paddleSecret, paddleSetup, payment
 
 const DAY = 864e5;
 
+/** only for "was there an account with this address before?" */
+const emailHash = async (e: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pricescope:" + e.trim().toLowerCase())))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
 Deno.serve(async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
@@ -156,6 +159,27 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    // the customer closes the account: running subscriptions are stopped first, then the login and all data are deleted.
+    // (A Shopify subscription can only be cancelled by the customer in the store; the page says so and asks for it.)
+    if (body0.action === "close_account") {
+      if (String(body0.email || "").trim().toLowerCase() !== String(user.email || "").toLowerCase()) return json({ error: "email_mismatch" }, 400);
+      const { data: isAdm } = await admin.from("admins").select("user_id").eq("user_id", user.id).maybeSingle();
+      if (isAdm) return json({ error: "self_delete" }, 400);
+      const own = await orgOf(user.id), target = own.role === "owner" ? await getAccount(own.id) : null;
+      if (target) {
+        if (target.status === "suspended") return json({ error: "suspended" }, 403);
+        const tp = (target as any).paddle_subscription as string | null;
+        try {
+          if (tp) await paddleApi(await paddleSecret(), "POST", `/subscriptions/${tp}/cancel`, { effective_from: "immediately" });
+          if (stripe && target.stripe_subscription) await stripe.subscriptions.cancel(target.stripe_subscription);
+        } catch (e) { return json({ error: "subscription_running", detail: String((e as Error).message || e) }, 502); }   // never delete an account that is still charged
+        const { error } = await admin.from("closed_accounts").upsert({ email_hash: await emailHash(user.email!) });
+        if (error) return json({ error: "close_failed", detail: error.message }, 500);
+      }
+      const { error } = await admin.auth.admin.deleteUser(user.id); // cascades to the account and its data
+      return error ? json({ error: "close_failed", detail: error.message }, 500) : json({ ok: true });
+    }
+
     // the organisation's subscription: only its owner and its admins may change it
     const org = await orgOf(user.id);
     if (org.role !== "owner" && org.role !== "admin") return json({ error: "not_allowed" }, 403);
@@ -198,7 +222,8 @@ Deno.serve(async (req) => {
       const country = /^[A-Z]{2}$/.test(String(body.country || "")) ? String(body.country) : "";
       if (country !== (acc.country || "")) { await admin.from("accounts").update({ country }).eq("id", acc.id); acc.country = country; }
       amount = accountPrice(pr, acc, plan, cycle); // after the startup / country updates above
-      const hadTrial = !!acc.trial_ends;
+      const { data: closed } = await admin.from("closed_accounts").select("email_hash").eq("email_hash", await emailHash(acc.email)).maybeSingle();
+      const hadTrial = !!acc.trial_ends || !!closed;   // closing and reopening an account doesn't give another free trial
       const trialDays = hadTrial ? 0 : pr.trialDays;
       await admin.from("accounts").update({ plan: plan.id, cycle, amount, currency: pr.currency }).eq("id", acc.id);
 
