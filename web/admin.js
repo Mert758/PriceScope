@@ -208,7 +208,7 @@
           <div><label for="su_max">${t('adm.su.max')}</label><input id="su_max" name="su_max" type="number" min="1" max="120" step="1" value="${pr.startup?.maxMonths ?? 24}"></div>
         </div></fieldset>
       <fieldset class="card" style="margin:18px 0 0"><legend style="font-weight:800;font-size:18px;padding:0 6px">🎉 ${t('adm.lo.h')}</legend>
-        <p class="small mut" style="margin-top:0">${t('adm.lo.p')}</p>
+        <p class="small mut" style="margin-top:0">${t('adm.lo.p')}</p><p class="small" style="font-weight:700">${t('lo.left', {n: PS.launchSpots})} / ${pr.launch.limit}</p>
         <div class="grid g4" style="gap:12px;align-items:end">
           <label class="row" style="font-weight:600;gap:8px"><input type="checkbox" name="lo_on" ${pr.launch?.enabled !== false ? 'checked' : ''} style="width:20px;min-height:20px"> ${t('adm.su.on')}</label>
           <div><label for="lo_pct">${t('adm.lo.pct')}</label><input id="lo_pct" name="lo_pct" type="number" min="1" max="90" step="1" value="${pr.launch?.pct ?? 10}"></div>
@@ -271,6 +271,7 @@
   const draw = async () => {
     const [pr, all, pays, c, reqs, stats, limits, payout] = await Promise.all([PS.getPricing(), PS.api.listAccounts(), PS.api.listPayments(), PS.api.getContact(),
       PS.api.listRequests(), PS.api.getAdmin('stats'), PS.api.getAdmin('limits'), PS.api.getAdmin('payout')]);
+    await PS.loadLaunch();
     const payment = await PS.api.getPayment().catch(() => ({ ...PS.DEFAULT_PAYMENT }));
     const accs = all.filter(a => !a.comp); // the admin's own free account is not a customer
     const adminUser = await PS.api.adminUser().catch(() => '');

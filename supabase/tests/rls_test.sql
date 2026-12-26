@@ -127,6 +127,18 @@ update public.accounts set renews = now() - interval '4 days' where email = 'sho
 select public.t_ok((public.t_acc('shop@c.test')).status = 'past_due', 'then unpaid accounts are locked');
 update public.accounts set status = 'suspended' where email = 'shop@c.test'; select public.t_ord('4', 'shop@c.test', '77', 'growth');
 select public.t_ok((public.t_acc('shop@c.test')).status = 'suspended', 'a payment never lifts a suspension');
+-- launch offer: places go down with the sales that used the code
+update public.accounts set launch = null;
+insert into public.settings (key, value) values ('payment', '{}') on conflict (key) do nothing;
+update public.settings set value = value || '{"shopify":{"enabled":true,"products":{},"code":"PS10"}}'::jsonb where key = 'payment';
+create function public.t_sale(i text, cu text, em text, code text) returns text language sql as $$ select public.shopify_record(jsonb_build_object('id', i, 'name', '#' || i, 'email', em, 'customer', cu, 'plan', 'growth', 'cycle', 'monthly', 'amount', 18, 'currency', 'USD', 'codes', code)) $$;
+select public.t_ok((select value->'launch' = '{"enabled":true,"months":3,"pct":10,"limit":100,"plans":["growth","pro"]}'::jsonb from public.settings where key = 'pricing'), 'launch offer is 10%, 100 places, Growth and Pro');
+select public.t_ok(public.launch_spots_left() = 100, 'sales without the code take no place');
+select public.t_sale('91', '901', 'n1@x.test', 'ps10'); select public.t_ok(public.launch_spots_left() = 99, 'a sale with the code takes a place');
+select public.t_sale('91', '901', 'n1@x.test', 'ps10'); select public.t_sale('92', '901', 'n1@x.test', 'ps10'); select public.t_ok(public.launch_spots_left() = 99, 'a repeated notification or a renewal does not');
+select public.t_sale('93', '', 'n2@x.test', 'vip,ps10'); select public.t_sale('94', '903', 'n3@x.test', 'other'); select public.t_ok(public.launch_spots_left() = 98, 'only this code counts');
+select public.t_sale((1000 + g)::text, (5000 + g)::text, 'm' || g || '@x.test', 'ps10') from generate_series(1, 120) g; select public.t_ok(public.launch_spots_left() = 0, 'never below zero');
+set role anon; select public.t_ok(public.launch_spots_left() = 0, 'every visitor can read the number'); reset role;
 set role authenticated; select public.t_act('owner@b.test');
 select public.t_ok((select count(*) from public.shopify_orders) = 0 and public.t_try($$select public.shopify_claim(auth.uid(),'a','b')$$) like 'permission denied%', 'customers see no orders and can not call the payment functions');
 reset role;

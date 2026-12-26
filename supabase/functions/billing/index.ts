@@ -175,7 +175,10 @@ Deno.serve(async (req) => {
     let amount = accountPrice(pr, acc, plan, cycle);
 
     // Shopify discount code of the launch offer, for the plans and the cycle it covers
-    const shopCode = (pay: Record<string, any>) => pr.launch && pr.launch.enabled !== false && cycle === "monthly" && launchPlans(pr.launch).includes(plan.id) ? String(pay.shopify?.code || "") : "";
+    const shopCode = async (pay: Record<string, any>) => {
+      if (!pay.shopify?.code || !pr.launch || pr.launch.enabled === false || cycle !== "monthly" || !launchPlans(pr.launch).includes(plan.id)) return "";
+      const { data } = await admin.rpc("launch_spots_left"); return Number(data) > 0 ? String(pay.shopify.code) : "";   // all places taken: normal price
+    };
 
     if (action === "checkout") {
       if (["trial", "active"].includes(acc.status) && (acc.stripe_subscription || (acc as any).paddle_subscription)) return json({ error: "already_subscribed" }, 409);
@@ -206,7 +209,7 @@ Deno.serve(async (req) => {
         const item = (shopPay.shopify as ShopifyPublic).products[`${plan.id}_${cycle}`];
         if (!item) return json({ error: "shopify_cycle" }, 400);
         const patch: Record<string, unknown> = { amount: item.price, currency: item.cur, pay_method: "shopify", launch: null };
-        if (!trialDays) { await admin.from("accounts").update(patch).eq("id", acc.id); return json({ mode: "shopify", url: buyUrl(item, shopCode(shopPay)) }); }
+        if (!trialDays) { await admin.from("accounts").update(patch).eq("id", acc.id); return json({ mode: "shopify", url: buyUrl(item, await shopCode(shopPay)) }); }
         const ends = new Date(Date.now() + trialDays * DAY).toISOString();
         await admin.from("accounts").update({ ...patch, status: "trial", trial_ends: ends, renews: ends }).eq("id", acc.id);
         await admin.from("payments").insert({ account_id: acc.id, company: acc.company, plan: plan.id, cycle, amount: 0, currency: item.cur, kind: "trial" });
@@ -310,7 +313,7 @@ Deno.serve(async (req) => {
     // the page of the plan's subscription product (pay now, renew, or move to another plan)
     if (action === "shopify_buy") {
       const pay = await paymentSettings(), item = shopifyOn(pay) ? (pay.shopify as ShopifyPublic).products[`${plan.id}_${cycle}`] : null;
-      return item ? json({ url: buyUrl(item, acc.status === "active" ? "" : shopCode(pay)) }) : json({ error: "shopify_cycle" }, 400);
+      return item ? json({ url: buyUrl(item, acc.status === "active" ? "" : await shopCode(pay)) }) : json({ error: "shopify_cycle" }, 400);
     }
     // paid with another e-mail address: order number + that address (at most 10 tries an hour)
     if (action === "shopify_claim") {

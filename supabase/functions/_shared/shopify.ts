@@ -61,11 +61,12 @@ export async function shopifyVerify(raw: Uint8Array<ArrayBuffer>, header: string
 
 /** What a paid order means for PriceScope; null when it contains none of our plans (an ordinary order of the shop). */
 export function readOrder(o: any, products: ShopifyPublic["products"]) {
+  const codes = [...new Set([...(o?.discount_codes || []), ...(o?.discount_applications || []).filter((d: any) => d.type === "discount_code")].map((d: any) => String(d.code || "").trim().toLowerCase()).filter(Boolean))].join(",").slice(0, 200);
   for (const li of o?.line_items || []) {
     const k = Object.keys(products).find((x) => products[x].variant === String(li.variant_id)); if (!k) continue;
     const i = k.lastIndexOf("_"), off = (li.discount_allocations || []).reduce((a: number, d: any) => a + Number(d.amount || 0), 0) || Number(li.total_discount || 0);
     return { id: String(o.id), name: String(o.name || o.order_number || ""), email: String(o.email || o.contact_email || o.customer?.email || ""), customer: o.customer?.id ? String(o.customer.id) : "",
-      plan: k.slice(0, i), cycle: k.slice(i + 1), amount: Math.max(0, Math.round((Number(li.price || 0) - off) * 100) / 100), currency: String(o.currency || ""), ts: o.processed_at || o.created_at || new Date().toISOString() };
+      plan: k.slice(0, i), cycle: k.slice(i + 1), amount: Math.max(0, Math.round((Number(li.price || 0) - off) * 100) / 100), currency: String(o.currency || ""), codes, ts: o.processed_at || o.created_at || new Date().toISOString() };
   }
   return null;
 }

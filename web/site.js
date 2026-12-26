@@ -174,14 +174,19 @@
   /* launch offer: places left for the first customers */
   PS.launchSpots = 0;
   PS.loadLaunch = async () => { try{ PS.launchSpots = await PS.api.launchLeft(); }catch{ PS.launchSpots = 0; } };
-  PS.launchCode = () => PS.shopifyOn(PS.payCfg) && PS.codeOk(PS.payCfg.shopify.code) ? PS.payCfg.shopify.code : '';   // Shopify counts and applies it
-  const launchOk = pr => PS.launchOn(pr) && (PS.launchCode() || PS.launchSpots > 0);
+  PS.launchCode = () => PS.shopifyOn(PS.payCfg) && PS.codeOk(PS.payCfg.shopify.code) ? PS.payCfg.shopify.code : '';   // applied by Shopify
+  const launchOk = pr => PS.launchOn(pr) && PS.launchSpots > 0 && (!PS.shopifyOn(PS.payCfg) || !!PS.launchCode());
   const loFor = (pr, plan, cyc) => cyc === 'monthly' && launchOk(pr) && PS.launchFor(pr, plan);
+  /* everyone sees the same number: it is read again every minute while the page is open */
+  PS.watchSpots = pr => { clearInterval(PS.spotTimer); if (!launchOk(pr)) return;
+    PS.spotTimer = setInterval(async () => { const box = document.querySelector('.lospots'); if (!box) return clearInterval(PS.spotTimer); if (document.hidden) return;
+      const old = PS.launchSpots; let n; try{ n = await PS.api.launchLeft(); }catch{ return; } if (n === old) return; PS.launchSpots = n; if (n <= 0) return PS.render();
+      box.textContent = t('lo.left', {n}); const bar = document.querySelector('.lobanner .bar i'); if (bar) bar.style.width = Math.max(4, (1 - n / Math.max(1, pr.launch.limit)) * 100).toFixed(0) + '%'; }, PS.spotEvery || 60000); };
   const launchBanner = pr => launchOk(pr) ? `<div class="card lobanner row" style="margin-top:18px;justify-content:space-between">
       <div style="flex:1;min-width:260px"><span class="tag">🎉 ${t('lo.tag')} · ${esc(PS.launchPlans(pr))}</span><h3 style="margin:8px 0 4px">${t('lo.h', {n: pr.launch.limit, p: pr.launch.pct, m: pr.launch.months})}</h3>
         <p class="small mut" style="margin:0">${t('lo.p', {m: pr.launch.months, pl: PS.launchPlans(pr)})}</p></div>
-      ${PS.launchCode() ? '' : `<div style="text-align:end"><div class="lospots">${t('lo.left', {n: PS.launchSpots})}</div>
-        <div class="bar" style="width:180px;margin:6px 0 0 auto"><i style="width:${Math.max(4, (1 - PS.launchSpots / Math.max(1, pr.launch.limit)) * 100).toFixed(0)}%;background:var(--teal)"></i></div></div>`}</div>` : '';
+      <div style="text-align:end"><div class="lospots">${t('lo.left', {n: PS.launchSpots})}</div>
+        <div class="bar" style="width:180px;margin:6px 0 0 auto"><i style="width:${Math.max(4, (1 - PS.launchSpots / Math.max(1, pr.launch.limit)) * 100).toFixed(0)}%;background:var(--teal)"></i></div></div></div>` : '';
   const startupBanner = pr => { const p = pr.plans.find(x => x.id === pr.startup.plan) || pr.plans[pr.plans.length - 1];
     return `<div class="card stbanner row" style="margin-top:18px;justify-content:space-between">
       <div style="flex:1;min-width:260px"><span class="tag">🚀 ${t('su.tag')}</span><h3 style="margin:8px 0 4px">${t('su.discH', {p: t('plan.' + p.id)})}</h3>
@@ -221,7 +226,7 @@
   PS.views.home = async () => {
     if (PS.api.signedIn() && !PS.pendingSec){ const me = await PS.api.me().catch(() => null); if (PS.accActive(me)) return PS.go('app'); }
     const [pr] = await Promise.all([PS.getPricing(), PS.loadContact(), PS.loadLaunch(), PS.api.getPayment().then(p => { PS.payCfg = p; }).catch(() => {})]);
-    PS.shopPricing(pr, PS.payCfg);
+    PS.shopPricing(pr, PS.payCfg); PS.watchSpots(pr);
     PS.currency = pr.currency;
     const demoRows = [[t('home.you'),1500,'me'],[t('home.rival',{x:'A'}),1640,''],[t('home.rival',{x:'B'}),1890,''],[t('home.rival',{x:'C'}),1420,'low'],[t('home.rival',{x:'D'}),1760,'']];
     const max = Math.max(...demoRows.map(r => r[1])), minV = Math.min(...demoRows.map(r => r[1])) * 0.97;

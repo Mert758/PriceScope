@@ -25,6 +25,6 @@ Deno.test("signature: right, tampered, missing", async () => {
 Deno.test("orders: only our products count", () => {
   const P = { pro_monthly: { url: "", variant: "11", price: 1, cur: "", title: "" } };
   assertEquals(readOrder({ id: 5, line_items: [{ variant_id: 3 }] }, P), null);
-  const o = readOrder({ id: 5, name: "#1001", email: "A@b.co", currency: "TRY", customer: { id: 9 }, processed_at: "2026-12-24T00:00:00Z", line_items: [{ variant_id: 3 }, { variant_id: 11, price: "350.00", discount_allocations: [{ amount: "50.00" }] }] }, P);
-  assertEquals(o, { id: "5", name: "#1001", email: "A@b.co", customer: "9", plan: "pro", cycle: "monthly", amount: 300, currency: "TRY", ts: "2026-12-24T00:00:00Z" });
+  const o = readOrder({ id: 5, name: "#1001", email: "A@b.co", currency: "TRY", customer: { id: 9 }, processed_at: "2026-12-24T00:00:00Z", discount_codes: [{ code: "PS10" }], discount_applications: [{ type: "discount_code", code: "ps10" }, { type: "automatic", title: "x" }], line_items: [{ variant_id: 3 }, { variant_id: 11, price: "350.00", discount_allocations: [{ amount: "50.00" }] }] }, P);
+  assertEquals(o, { id: "5", name: "#1001", email: "A@b.co", customer: "9", plan: "pro", cycle: "monthly", amount: 300, currency: "TRY", codes: "ps10", ts: "2026-12-24T00:00:00Z" });
 });
