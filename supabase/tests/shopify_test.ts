@@ -13,6 +13,9 @@ Deno.test("variant and subscription plan", () => {
   assertEquals(pickItem(p, "", "monthly"), { variant: "1", price: 350, plan: "8" }); assertEquals(pickItem(p, "2", "yearly"), { variant: "2", price: 99, plan: "7" });
   assertEquals(pickItem(p, "99", "monthly"), null); assertEquals(pickItem({ variants: [{ id: 1, price: 100 }] }, "", "monthly"), { variant: "1", price: 1 });
   assertEquals(buyUrl({ url: "https://s.com/products/a", variant: "1", plan: "8", price: 1, cur: "TRY", title: "" }), "https://s.com/products/a?variant=1&selling_plan=8");
+  // discount code of the launch offer: Shopify applies it, then opens the product with the same subscription
+  assertEquals(buyUrl({ url: "https://s.com/products/a", variant: "1", plan: "8", price: 1, cur: "TRY", title: "" }, "PS10"), "https://s.com/discount/PS10?redirect=" + encodeURIComponent("/products/a?variant=1&selling_plan=8"));
+  assertEquals(buyUrl({ url: "https://s.com/products/a", variant: "1", price: 1, cur: "TRY", title: "" }, "a/../b"), "https://s.com/products/a?variant=1");
 });
 Deno.test("signature: right, tampered, missing", async () => {
   const b = new TextEncoder().encode('{"id":1}'), k = await crypto.subtle.importKey("raw", new TextEncoder().encode("s3cret"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);

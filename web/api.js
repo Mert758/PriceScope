@@ -123,7 +123,7 @@ window.PS = window.PS || {};
       const amount = PS.accountPrice(pr, a, p, cycle), now = Date.now();
       Object.assign(a, { plan: p.id, cycle, amount, currency: pr.currency, payMethod: ['transfer', 'shopify'].includes(opts.method) ? opts.method : 'card' });
       // launch offer for the first customers (monthly plans, not together with the startup price)
-      if (!a.launch && opts.method !== 'shopify' && PS.launchOn(pr) && cycle === 'monthly' && !(a.startup && a.startup.status !== 'rejected')
+      if (!a.launch && opts.method !== 'shopify' && PS.launchFor(pr, p.id) && cycle === 'monthly' && !(a.startup && a.startup.status !== 'rejected')
           && list.filter(x => x.launch).length < (+pr.launch.limit || 0)){
         const start = !a.trialEnds && pr.trialDays > 0 ? now + pr.trialDays * DAY : now;
         a.launch = { pct: +pr.launch.pct, months: +pr.launch.months, until: start + pr.launch.months * 30 * DAY - DAY };
@@ -212,6 +212,7 @@ window.PS = window.PS || {};
       if (a.comp) throw fail('comp_account');
       const amount = PS.accountPrice(pr, a, p, cycle);
       Object.assign(a, { plan: planId, cycle, amount, currency: pr.currency });
+      if (a.launch && !a.launch.code && !(pr.launch.plans || []).includes(planId)) a.launch = null;   // the offer covers Growth and Pro only
       if (a.status === 'active' && a.payMethod !== 'transfer'){ // card: the new price is charged now (test mode); transfer: at the next payment
         a.renews = Date.now() + (cycle === 'yearly' ? 365 : 30) * DAY;
         await addPayment({ acc: a.id, company: a.company, plan: planId, cycle, amount: PS.chargeFor(a), currency: pr.currency, kind: 'change' });
@@ -260,7 +261,7 @@ window.PS = window.PS || {};
       const pr = await local.getPricing(), products = {};
       for (const p of pr.plans) for (const c of ['monthly', 'yearly']){ const u = String(o.products[p.id + '_' + c] || '').trim(); if (!u){ if (c === 'monthly') throw fail('shopify_product', p.id); continue; }
         if (!/^(https:\/\/)?[^\s/]+\.[^\s/]+\/(.*\/)?products\/[^/\s]+/i.test(u)) throw Object.assign(fail('shopify_product'), { detail: p.id }); products[p.id + '_' + c] = { url: /^https:/.test(u) ? u : 'https://' + u, variant: '', price: c === 'yearly' ? PS.yearPrice(p) : p.monthly, cur: pr.currency, title: '', plan: 'test' }; }
-      await store.set('payment', { ...(await local.getPayment()), card: true, shopify: { enabled: o.enabled !== false, products } }); return { ok: true, products };
+      await store.set('payment', { ...(await local.getPayment()), card: true, shopify: { enabled: o.enabled !== false, products, code: PS.codeOk(o.code) ? o.code : '' } }); return { ok: true, products };
     },
     async shopifyOff(){ const p = await local.getPayment(); await store.set('payment', { ...p, shopify: { ...(p.shopify || {}), enabled: false } }); },
     shopifyBuy: async () => ({ simulated: true }),

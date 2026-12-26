@@ -12,7 +12,9 @@ export type Plan = {
   freq: "daily" | "hourly" | "15min"; features: Record<string, boolean>; recommended?: boolean;
 };
 export type Startup = { enabled?: boolean; plan?: string; monthly?: number; maxMonths?: number };
-export type Launch = { enabled?: boolean; pct: number; months: number; limit: number };
+export type Launch = { enabled?: boolean; pct: number; months: number; limit: number; plans?: string[] };
+/** the launch offer only counts for these plans */
+export const launchPlans = (l?: Launch) => l?.plans || ["growth", "pro"];
 export type CountryDiscount = { enabled?: boolean; code?: string; pct?: number };
 export type Pricing = { v: number; currency: string; trialDays: number; plans: Plan[]; startup?: Startup; launch?: Launch; country?: CountryDiscount };
 

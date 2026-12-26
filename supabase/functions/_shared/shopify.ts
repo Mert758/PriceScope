@@ -5,7 +5,7 @@ import { admin } from "./db.ts";
 import { safeFetch } from "./fetcher.ts";
 
 export type ShopifyItem = { url: string; variant: string; plan?: string; price: number; cur: string; title: string };
-export type ShopifyPublic = { enabled?: boolean; products: Record<string, ShopifyItem> };   // key: plan_cycle
+export type ShopifyPublic = { enabled?: boolean; products: Record<string, ShopifyItem>; code?: string };   // key: plan_cycle
 export type ShopifySecret = { secret?: string; test?: boolean; lastHook?: string };
 
 export async function shopifySecret(): Promise<ShopifySecret> {
@@ -42,8 +42,11 @@ export async function shopifyProduct(raw: string, cycle: string): Promise<Shopif
 }
 
 /** The product page with the right variant and subscription chosen. (Cart links can't carry a Shopify subscription plan.) */
-export function buyUrl(i: ShopifyItem): string {
-  const u = new URL(i.url); u.searchParams.set("variant", i.variant); if (i.plan) u.searchParams.set("selling_plan", i.plan); return u.href;
+export const codeOk = (c: unknown) => /^[A-Za-z0-9_-]{2,40}$/.test(String(c || ""));
+/** With a discount code the link goes through /discount/CODE?redirect=…, where Shopify applies it by itself. */
+export function buyUrl(i: ShopifyItem, code = ""): string {
+  const u = new URL(i.url); u.searchParams.set("variant", i.variant); if (i.plan) u.searchParams.set("selling_plan", i.plan);
+  return codeOk(code) ? `${u.origin}/discount/${code}?redirect=${encodeURIComponent(u.pathname + u.search)}` : u.href;
 }
 
 /** X-Shopify-Hmac-Sha256 = base64(HMAC-SHA256(secret, raw body)) */

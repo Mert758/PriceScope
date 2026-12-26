@@ -2,9 +2,9 @@
 // Prices always come from the admin panel's settings, never from the browser.
 // Without STRIPE_SECRET_KEY it runs in test mode: the trial starts without a card.
 import { json, preflight } from "../_shared/http.ts";
-import { accountPrice, admin, getAccount, getPricing, orgOf, planOf, userFrom } from "../_shared/db.ts";
+import { accountPrice, admin, getAccount, getPricing, orgOf, planOf, userFrom, launchPlans } from "../_shared/db.ts";
 import { launchCoupon, priceObject, stripe, stripeCurrency } from "../_shared/stripe.ts";
-import { buyUrl, shopifyOn, shopifyProduct, shopifySecret, type ShopifyPublic } from "../_shared/shopify.ts";
+import { buyUrl, codeOk, shopifyOn, shopifyProduct, shopifySecret, type ShopifyPublic } from "../_shared/shopify.ts";
 import { paddleApi, paddleDiscount, paddleOn, paddleSecret, paddleSetup, paymentSettings, type PaddlePublic } from "../_shared/paddle.ts";
 
 const DAY = 864e5;
@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
       const sec = await shopifySecret(), secret = String(body0.secret || "").trim() || sec.secret || "";
       if (secret.length < 16) return json({ error: "shopify_secret" }, 400);
       await admin.from("admin_settings").upsert({ key: "shopify", value: { ...sec, secret, test: body0.test === true }, updated_at: new Date().toISOString() });
-      await save({ enabled: body0.enabled !== false, products });
+      await save({ enabled: body0.enabled !== false, products, code: codeOk(body0.code) ? String(body0.code) : "" });
       return json({ ok: true, products });
     }
 
@@ -174,6 +174,9 @@ Deno.serve(async (req) => {
     const cycle: "monthly" | "yearly" = (body.cycle || acc.cycle) === "yearly" ? "yearly" : "monthly";
     let amount = accountPrice(pr, acc, plan, cycle);
 
+    // Shopify discount code of the launch offer, for the plans and the cycle it covers
+    const shopCode = (pay: Record<string, any>) => pr.launch && pr.launch.enabled !== false && cycle === "monthly" && launchPlans(pr.launch).includes(plan.id) ? String(pay.shopify?.code || "") : "";
+
     if (action === "checkout") {
       if (["trial", "active"].includes(acc.status) && (acc.stripe_subscription || (acc as any).paddle_subscription)) return json({ error: "already_subscribed" }, 409);
       // the admin can cap the number of customers (0 = no limit)
@@ -197,13 +200,13 @@ Deno.serve(async (req) => {
       await admin.from("accounts").update({ plan: plan.id, cycle, amount, currency: pr.currency }).eq("id", acc.id);
 
       // Shopify: the free trial starts here; the monthly subscription is bought in the admin's Shopify store.
-      // Discounts of PriceScope don't exist there, so none is promised.
+      // The launch offer is given there by a discount code, which the link applies.
       const shopPay = await paymentSettings();
       if (shopifyOn(shopPay) && body.method !== "transfer") {
         const item = (shopPay.shopify as ShopifyPublic).products[`${plan.id}_${cycle}`];
         if (!item) return json({ error: "shopify_cycle" }, 400);
         const patch: Record<string, unknown> = { amount: item.price, currency: item.cur, pay_method: "shopify", launch: null };
-        if (!trialDays) { await admin.from("accounts").update(patch).eq("id", acc.id); return json({ mode: "shopify", url: buyUrl(item) }); }
+        if (!trialDays) { await admin.from("accounts").update(patch).eq("id", acc.id); return json({ mode: "shopify", url: buyUrl(item, shopCode(shopPay)) }); }
         const ends = new Date(Date.now() + trialDays * DAY).toISOString();
         await admin.from("accounts").update({ ...patch, status: "trial", trial_ends: ends, renews: ends }).eq("id", acc.id);
         await admin.from("payments").insert({ account_id: acc.id, company: acc.company, plan: plan.id, cycle, amount: 0, currency: item.cur, kind: "trial" });
@@ -213,7 +216,8 @@ Deno.serve(async (req) => {
       // launch offer: the first customers pay less for their first monthly payments (monthly plans, not with the startup price)
       let launch = acc.launch && new Date(acc.launch.until).getTime() > Date.now() ? acc.launch : null;
       const L = pr.launch;
-      if (!launch && L && L.enabled !== false && Number(L.pct) > 0 && Number(L.months) > 0 && cycle === "monthly"
+      if (launch && !(launch as { code?: string }).code && !launchPlans(L).includes(plan.id)) { launch = null; await admin.from("accounts").update({ launch }).eq("id", acc.id); }
+      if (!launch && L && L.enabled !== false && Number(L.pct) > 0 && Number(L.months) > 0 && cycle === "monthly" && launchPlans(L).includes(plan.id)
           && !(acc.startup && acc.startup.status !== "rejected")) {
         const { count } = await admin.from("accounts").select("id", { count: "exact", head: true })
           .not("launch", "is", null).in("status", ["trial", "active", "past_due", "suspended", "cancelled"]);
@@ -306,7 +310,7 @@ Deno.serve(async (req) => {
     // the page of the plan's subscription product (pay now, renew, or move to another plan)
     if (action === "shopify_buy") {
       const pay = await paymentSettings(), item = shopifyOn(pay) ? (pay.shopify as ShopifyPublic).products[`${plan.id}_${cycle}`] : null;
-      return item ? json({ url: buyUrl(item) }) : json({ error: "shopify_cycle" }, 400);
+      return item ? json({ url: buyUrl(item, acc.status === "active" ? "" : shopCode(pay)) }) : json({ error: "shopify_cycle" }, 400);
     }
     // paid with another e-mail address: order number + that address (at most 10 tries an hour)
     if (action === "shopify_claim") {

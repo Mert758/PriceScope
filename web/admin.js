@@ -211,9 +211,10 @@
         <p class="small mut" style="margin-top:0">${t('adm.lo.p')}</p>
         <div class="grid g4" style="gap:12px;align-items:end">
           <label class="row" style="font-weight:600;gap:8px"><input type="checkbox" name="lo_on" ${pr.launch?.enabled !== false ? 'checked' : ''} style="width:20px;min-height:20px"> ${t('adm.su.on')}</label>
-          <div><label for="lo_pct">${t('adm.lo.pct')}</label><input id="lo_pct" name="lo_pct" type="number" min="1" max="90" step="1" value="${pr.launch?.pct ?? 15}"></div>
+          <div><label for="lo_pct">${t('adm.lo.pct')}</label><input id="lo_pct" name="lo_pct" type="number" min="1" max="90" step="1" value="${pr.launch?.pct ?? 10}"></div>
           <div><label for="lo_m">${t('adm.lo.months')}</label><input id="lo_m" name="lo_m" type="number" min="1" max="12" step="1" value="${pr.launch?.months ?? 3}"></div>
           <div><label for="lo_lim">${t('adm.lo.limit')}</label><input id="lo_lim" name="lo_lim" type="number" min="0" step="1" value="${pr.launch?.limit ?? 100}"></div>
+          <div style="grid-column:1/-1"><span class="small" style="font-weight:600">${t('adm.lo.plans')}</span><div class="row" style="gap:16px;margin-top:6px">${pr.plans.map(p => `<label class="row" style="font-weight:400;gap:8px"><input type="checkbox" name="lo_plan" value="${p.id}" ${(pr.launch?.plans || []).includes(p.id) ? 'checked' : ''} style="width:20px;min-height:20px"> ${t('plan.' + p.id)}</label>`).join('')}</div></div>
         </div></fieldset>
       <fieldset class="card" style="margin:18px 0 0"><legend style="font-weight:800;font-size:18px;padding:0 6px">🌍 ${t('adm.ct.h')}</legend>
         <p class="small mut" style="margin-top:0">${t('adm.ct.p')}</p>
@@ -341,7 +342,7 @@
       });
       f.addEventListener('input', live); live();
       f.addEventListener('submit', async e => { e.preventDefault();
-        const np = { v: 2, rev: pr.rev || 4, country: { enabled: f.ct_on.checked, code: /^[A-Za-z]{2}$/.test(f.ct_code.value.trim()) ? f.ct_code.value.trim().toUpperCase() : 'TR', pct: Math.min(50, Math.max(0, Math.round((+f.ct_pct.value || 0) * 2) / 2)) }, launch: { enabled: f.lo_on.checked, pct: Math.min(90, Math.max(1, Math.round(+f.lo_pct.value || 15))), months: Math.min(12, Math.max(1, Math.round(+f.lo_m.value || 3))), limit: Math.max(0, Math.round(+f.lo_lim.value || 0)) }, startup: { enabled: f.su_on.checked, plan: f.su_plan.value, monthly: Math.max(0, +f.su_m.value || 0), maxMonths: Math.min(120, Math.max(1, Math.round(+f.su_max.value || 24))) }, currency: (f.cur.value || '$').trim(), trialDays: Math.min(90, Math.max(0, Math.round(+f.trial.value || 0))), compareAdd: Math.max(0, +f.was.value || 0),
+        const np = { v: 2, rev: pr.rev || 5, country: { enabled: f.ct_on.checked, code: /^[A-Za-z]{2}$/.test(f.ct_code.value.trim()) ? f.ct_code.value.trim().toUpperCase() : 'TR', pct: Math.min(50, Math.max(0, Math.round((+f.ct_pct.value || 0) * 2) / 2)) }, launch: { enabled: f.lo_on.checked, pct: Math.min(90, Math.max(1, Math.round(+f.lo_pct.value || 10))), months: Math.min(12, Math.max(1, Math.round(+f.lo_m.value || 3))), limit: Math.max(0, Math.round(+f.lo_lim.value || 0)), plans: new FormData(f).getAll('lo_plan') }, startup: { enabled: f.su_on.checked, plan: f.su_plan.value, monthly: Math.max(0, +f.su_m.value || 0), maxMonths: Math.min(120, Math.max(1, Math.round(+f.su_max.value || 24))) }, currency: (f.cur.value || '$').trim(), trialDays: Math.min(90, Math.max(0, Math.round(+f.trial.value || 0))), compareAdd: Math.max(0, +f.was.value || 0),
           plans: pr.plans.map(p => ({ ...p, monthly: Math.max(0, +f['m_' + p.id].value || 0), yearly: Math.max(0, +f['y_' + p.id].value || 0),
             products: +f['p_' + p.id].value || p.products, competitors: +f['c_' + p.id].value || p.competitors, members: Math.max(1, +f['t_' + p.id].value || PS.teamLimit(p)), freq: f['f_' + p.id].value,
             features: Object.fromEntries(PS.FEATURES.map(x => [x, f['x_' + p.id + '_' + x].checked])), extras: f['e_' + p.id].value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12).map(x => x.slice(0, 120)), recommended: f.rec.value === p.id })) };

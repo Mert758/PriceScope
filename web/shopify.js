@@ -32,6 +32,7 @@
       <h4>1. ${t('s.a.s1')}</h4><p class="small mut">${t('s.a.s1p')}</p>${pr.plans.map(p => `<div class="grid g2" style="gap:0 16px">${row(p)}</div>`).join('')}
       <h4>2. ${t('s.a.s2')}</h4><ol class="steps-ol small"><li>${t('s.a.h1')}</li><li>${t('s.a.h2')} <code>${esc(hook)}</code> <button type="button" class="btn sm" data-spcopy="${esc(hook)}">${t('copy')}</button></li><li>${t('s.a.h3')}</li></ol>
       <label for="sp_secret">${t('s.a.secret')}</label><input id="sp_secret" name="secret" type="password" autocomplete="off" spellcheck="false" placeholder="${D.spAdmin?.secret ? t('pd.keySaved') : ''}">
+      <label for="sp_code">${t('adm.lo.code')}</label><input id="sp_code" name="code" maxlength="40" placeholder="PRICESCOPE10" autocomplete="off" spellcheck="false" value="${esc(sp.code || '')}"><p class="tiny mut">−${pr.launch.pct}% · ${t('adm.lo.codeP', {pl: PS.launchPlans(pr), n: pr.launch.limit, m: pr.launch.months})}</p>
       <p class="tiny mut">${D.spAdmin?.lastHook ? '✓ ' + t('s.a.last', { d: PS.dt(D.spAdmin.lastHook) }) : t('s.a.never')}</p>
       <label class="row" style="font-weight:600;gap:8px"><input type="checkbox" name="enabled" ${sp.enabled !== false ? 'checked' : ''} style="width:20px;min-height:20px"> ${t('s.a.enable')}</label>
       <label class="row" style="font-weight:400;gap:8px"><input type="checkbox" name="test" ${D.spAdmin?.test ? 'checked' : ''} style="width:20px;min-height:20px"> ${t('s.a.test')}</label>
@@ -42,8 +43,9 @@
       const products = Object.fromEntries(pr.plans.flatMap(p => ['monthly', 'yearly'].map(c => [p.id + '_' + c, f.elements[p.id + '_' + c].value.trim()])));
       if (pr.plans.some(p => !products[p.id + '_monthly'])) return er.textContent = t('s.a.eAll');
       if (PS.api.live && !f.secret.value.trim() && !D.spAdmin?.secret) return er.textContent = t('s.a.eSecret');
+      const code = f.elements.code.value.trim(); if (code && !PS.codeOk(code)) return er.textContent = t('adm.lo.eCode');
       b.disabled = true; b.textContent = t('pd.working');
-      try{ await PS.api.shopifySetup({ products, secret: f.secret.value.trim(), enabled: f.enabled.checked, test: f.test.checked }); PS.toast(t('saved')); draw(); }
+      try{ await PS.api.shopifySetup({ products, code, secret: f.secret.value.trim(), enabled: f.enabled.checked, test: f.test.checked }); PS.toast(t('saved')); draw(); }
       catch(x){ er.textContent = t({ shopify_secret: 's.a.eSecret', shopify_same: 's.a.eSame', shopify_product: 's.a.eProd' }[x.code] || 'err.save') + (x.detail ? ' (' + x.detail + ')' : ''); b.disabled = false; b.textContent = t('s.a.save'); } });
     f.querySelector('#spOff')?.addEventListener('click', async () => { if (!(await PS.confirm('Shopify', t('s.a.offQ')))) return; try{ await PS.api.shopifyOff(); PS.toast(t('saved')); draw(); }catch{ PS.toast(t('err.save')); } });
   };

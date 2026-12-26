@@ -158,13 +158,14 @@
   };
 
   /* with a Shopify product saved for this plan, "Join" opens that product page directly */
-  const joinBtn = p => { const it = PS.shopItem(PS.payCfg, p.id, cycle); return it ? `<a class="btn p" href="${esc(it.url + (it.variant ? '?variant=' + it.variant : ''))}" target="_blank" rel="noopener">${t('s.join')}</a>` : ''; };
+  const joinBtn = (p, pr) => { const it = PS.shopItem(PS.payCfg, p.id, cycle); const u = it && it.url + (it.variant ? '?variant=' + it.variant : ''); return it ? `<a class="btn p" href="${esc(loFor(pr, p.id, cycle) ? PS.codeUrl(u, PS.launchCode()) : u)}" target="_blank" rel="noopener">${t('s.join')}</a>` : ''; };
   const pricingCards = pr => pr.plans.map(p => `<div class="card plan ${p.recommended?'hot':''}">
     <div class="row" style="justify-content:space-between"><h3 style="margin:0">${t('plan.'+p.id)}</h3>${p.recommended?`<span class="tag" style="background:var(--teal);color:var(--onp)">${t('plan.recommended')}</span>`:''}</div>
     <p class="mut small" style="margin:0">${t('plan.'+p.id+'.d')}</p>
     ${priceBlock(p, pr)}
+    ${loFor(pr, p.id, cycle) ? `<div class="small up" style="font-weight:700;color:var(--teal)">${t('lo.card', {m: pr.launch.months, a: PS.money(PS.launchPrice(pr, p.monthly), pr.currency)})}</div>` : ''}
     <ul class="small feats">${planFeatures(p).map(([f, ok]) => `<li class="${ok?'':'no'}"><span aria-hidden="true">${ok?'✓':'✕'}</span> ${esc(f)}${ok?'':` <span class="sr">(${t('plan.notIncl')})</span>`}</li>`).join('')}</ul>
-    ${joinBtn(p)}
+    ${joinBtn(p, pr)}
     <button class="btn ${p.recommended && !PS.shopItem(PS.payCfg, p.id, cycle) ?'p':''}" data-buy="${p.id}">${t('plan.trialBtn', {n: pr.trialDays})}</button>
     <div class="tiny mut" style="text-align:center">${t('plan.trialNote', {n: pr.trialDays})}</div>
   </div>`).join('');
@@ -173,12 +174,14 @@
   /* launch offer: places left for the first customers */
   PS.launchSpots = 0;
   PS.loadLaunch = async () => { try{ PS.launchSpots = await PS.api.launchLeft(); }catch{ PS.launchSpots = 0; } };
-  const launchOk = pr => !PS.shopifyOn(PS.payCfg) && PS.launchOn(pr) && PS.launchSpots > 0;
+  PS.launchCode = () => PS.shopifyOn(PS.payCfg) && PS.codeOk(PS.payCfg.shopify.code) ? PS.payCfg.shopify.code : '';   // Shopify counts and applies it
+  const launchOk = pr => PS.launchOn(pr) && (PS.launchCode() || PS.launchSpots > 0);
+  const loFor = (pr, plan, cyc) => cyc === 'monthly' && launchOk(pr) && PS.launchFor(pr, plan);
   const launchBanner = pr => launchOk(pr) ? `<div class="card lobanner row" style="margin-top:18px;justify-content:space-between">
-      <div style="flex:1;min-width:260px"><span class="tag">🎉 ${t('lo.tag')}</span><h3 style="margin:8px 0 4px">${t('lo.h', {n: pr.launch.limit, p: pr.launch.pct, m: pr.launch.months})}</h3>
-        <p class="small mut" style="margin:0">${t('lo.p', {m: pr.launch.months})}</p></div>
-      <div style="text-align:end"><div class="lospots">${t('lo.left', {n: PS.launchSpots})}</div>
-        <div class="bar" style="width:180px;margin:6px 0 0 auto"><i style="width:${Math.max(4, (1 - PS.launchSpots / Math.max(1, pr.launch.limit)) * 100).toFixed(0)}%;background:var(--teal)"></i></div></div></div>` : '';
+      <div style="flex:1;min-width:260px"><span class="tag">🎉 ${t('lo.tag')} · ${esc(PS.launchPlans(pr))}</span><h3 style="margin:8px 0 4px">${t('lo.h', {n: pr.launch.limit, p: pr.launch.pct, m: pr.launch.months})}</h3>
+        <p class="small mut" style="margin:0">${t('lo.p', {m: pr.launch.months, pl: PS.launchPlans(pr)})}</p></div>
+      ${PS.launchCode() ? '' : `<div style="text-align:end"><div class="lospots">${t('lo.left', {n: PS.launchSpots})}</div>
+        <div class="bar" style="width:180px;margin:6px 0 0 auto"><i style="width:${Math.max(4, (1 - PS.launchSpots / Math.max(1, pr.launch.limit)) * 100).toFixed(0)}%;background:var(--teal)"></i></div></div>`}</div>` : '';
   const startupBanner = pr => { const p = pr.plans.find(x => x.id === pr.startup.plan) || pr.plans[pr.plans.length - 1];
     return `<div class="card stbanner row" style="margin-top:18px;justify-content:space-between">
       <div style="flex:1;min-width:260px"><span class="tag">🚀 ${t('su.tag')}</span><h3 style="margin:8px 0 4px">${t('su.discH', {p: t('plan.' + p.id)})}</h3>
@@ -391,7 +394,7 @@
   const cName = c => c === 'OTHER' ? t('pay.other') : (() => { try{ return new Intl.DisplayNames([PS.locale()], { type: 'region' }).of(c); }catch{ return c; } })();
   /* with Shopify the price is the one of the product in the store, and the store's own discounts apply */
   const shopSummary = (pr, p, cyc, usedTrial) => { const it = PS.shopItem(PS.payCfg, p.id, cyc), m = v => PS.money(v, ({ USD: '$', EUR: '€', GBP: '£', TRY: 'TL' })[it.cur] || it.cur), trial = !usedTrial && pr.trialDays > 0;
-    return `<div class="sum"><span>${t('plan.' + p.id)}</span><strong>${m(it.price)} ${t(cyc === 'yearly' ? 'plan.perYear' : 'plan.perMonth')}</strong></div>${trial ? `<div class="sum down"><span>${t('co.trialLine', { n: pr.trialDays })}</span><span>${m(0)}</span></div>` : ''}
+    return `<div class="sum"><span>${t('plan.' + p.id)}</span><strong>${m(it.price)} ${t(cyc === 'yearly' ? 'plan.perYear' : 'plan.perMonth')}</strong></div>${trial ? `<div class="sum down"><span>${t('co.trialLine', { n: pr.trialDays })}</span><span>${m(0)}</span></div>` : ''}${loFor(pr, p.id, cyc) ? `<div class="small" style="font-weight:700;color:var(--teal)">${t('lo.card', {m: pr.launch.months, a: m(PS.launchPrice(pr, it.price))})}</div>` : ''}
       <div class="sum" style="font-weight:800;font-size:20px;border-top:1px solid var(--line);margin-top:6px;padding-top:10px"><span>${t('co.today')}</span><span>${m(trial ? 0 : it.price)}</span></div><p class="tiny mut" style="margin:6px 0 0">${t(trial ? 's.sumTrial' : 's.sumNow', { d: PS.date(Date.now() + pr.trialDays * 864e5) })}</p>`; };
   const orderSummary = (pr, planId, cyc, usedTrial, st, country) => {
     const p = pr.plans.find(x => x.id === planId) || pr.plans[0];
@@ -401,7 +404,7 @@
     const mo0 = stOn ? +pr.startup.monthly : p.monthly;
     // with Paddle only one discount applies (startup > launch > country), and only those set up in Paddle
     const pdl = PS.paddleActive(PS.payCfg), pdd = (pdl && PS.payCfg.paddle.discounts) || {};
-    const lo0 = !stOn && cyc === 'monthly' && launchOk(pr) && (!pdl || !!pdd.launch);
+    const lo0 = !stOn && loFor(pr, p.id, cyc) && (!pdl || !!pdd.launch);
     const trOn = PS.countryOn(pr, country) && (!pdl || (!stOn && !lo0 && !!pdd.country)), mo = trOn ? PS.countryPrice(pr, mo0) : mo0, y = trOn ? PS.countryPrice(pr, y0) : y0;
     const trLine = base => trOn ? `<div class="sum down"><span>${t('ct.sum', {p: pr.country.pct, c: cName(pr.country.code)})}</span><span>−${PS.money(Math.round((base - PS.countryPrice(pr, base)) * 100) / 100, pr.currency)}</span></div>` : '';
     const loOn = lo0, lo = loOn ? PS.launchPrice(pr, mo) : mo;

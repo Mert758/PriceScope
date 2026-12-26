@@ -22,11 +22,11 @@ window.PS = window.PS || {};
       { id:'growth', monthly:20, yearly:219.99, products:500,   competitors:10,  freq:'hourly', features:{ smart:true,  reports:true,  ai:false, api:false, startup:true, stores:true }, extras:[], recommended:true },
       { id:'pro',    monthly:30, yearly:299.99, products:10000, competitors:999, freq:'15min',  features:{ smart:true,  reports:true,  ai:true,  api:true, startup:true, stores:true }, extras:[] }
     ],
-    rev: 4,
+    rev: 5,
     // discount for newly founded companies: Pro monthly at a lower price, with proof of founding date
     startup: { enabled: true, plan: 'pro', monthly: 22.99, maxMonths: 24 },
-    // launch offer: the first {limit} customers pay {pct}% less for their first {months} monthly payments
-    launch: { enabled: true, pct: 15, months: 3, limit: 100 },
+    // launch offer (only the listed plans): the first {limit} customers pay {pct}% less for their first {months} monthly payments
+    launch: { enabled: true, pct: 10, months: 3, limit: 100, plans: ['growth', 'pro'] },
     // customers from one country (Türkiye by default) pay {pct}% less on every payment
     country: { enabled: true, code: 'TR', pct: 2 }
   };
@@ -39,6 +39,7 @@ window.PS = window.PS || {};
       fix('basic', 100, 99.99); fix('pro', 300, 299.99); p.rev = 3;
     }
     if (p.rev < 4){ if (+p.trialDays === 7) p.trialDays = 3; p.rev = 4; }   // rev 4: the free trial is 3 days
+    if (p.rev < 5){ if (p.launch && +p.launch.pct === 15) p.launch.pct = 10; p.rev = 5; }   // rev 5: launch offer 10%, Growth and Pro only
     p.startup = { ...PS.DEFAULT_PRICING.startup, ...(p.startup || {}) };
     p.launch = { ...PS.DEFAULT_PRICING.launch, ...(p.launch || {}) };
     p.country = { ...PS.DEFAULT_PRICING.country, ...(p.country || {}) };
@@ -89,10 +90,15 @@ window.PS = window.PS || {};
   PS.shopifyOn = pay => !!(pay?.shopify?.enabled && Object.keys(pay.shopify.products || {}).length);
   PS.curSym = c => ({ USD: '$', EUR: '€', GBP: '£', TRY: 'TL' })[c] || c;
   /* PriceScope's own discounts don't exist in the Shopify store: never promise them there */
-  PS.shopPricing = (pr, pay) => { if (PS.shopifyOn(pay)) for (const k of ['startup', 'launch', 'country']) pr[k] = { ...(pr[k] || {}), enabled: false }; return pr; };
+  PS.shopPricing = (pr, pay) => { if (PS.shopifyOn(pay)) for (const k of PS.codeOk(pay.shopify.code) ? ['startup', 'country'] : ['startup', 'launch', 'country']) pr[k] = { ...(pr[k] || {}), enabled: false }; return pr; };
   PS.shopItem = (pay, plan, cycle) => PS.shopifyOn(pay) ? pay.shopify.products[plan + '_' + cycle] || null : null;
   PS.paddleActive = pay => !!(pay && !PS.shopifyOn(pay) && pay.paddle && pay.paddle.enabled && pay.paddle.token && pay.paddle.prices);
   PS.launchOn = pr => !!(pr.launch && pr.launch.enabled !== false && +pr.launch.pct > 0 && +pr.launch.months > 0);
+  PS.launchFor = (pr, planId) => PS.launchOn(pr) && (pr.launch.plans || []).includes(planId);
+  PS.launchPlans = pr => (pr.launch.plans || []).map(x => PS.t('plan.' + x)).join(' + ');
+  /* Shopify applies a discount code by itself when the link goes through /discount/CODE?redirect=… */
+  PS.codeOk = c => /^[A-Za-z0-9_-]{2,40}$/.test(c || '');
+  PS.codeUrl = (url, code) => { if (!PS.codeOk(code)) return url; const u = new URL(url); return u.origin + '/discount/' + code + '?redirect=' + encodeURIComponent(u.pathname + u.search); };
   PS.launchPrice = (pr, amount) => Math.round(amount * (100 - (+pr.launch.pct || 0))) / 100;
   PS.chargeFor = (a, ts = Date.now()) => a.launch && a.cycle === 'monthly' && ts < a.launch.until
     ? Math.round(a.amount * (100 - a.launch.pct)) / 100 : a.amount;
