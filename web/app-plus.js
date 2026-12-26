@@ -31,6 +31,8 @@
     const s = A.ws.status?.[p.id + '|' + l.cid];
     if (p.paused) return { k: 'paused', ok: s?.ok };
     if (!l.url) return { k: 'manual' };
+    // not readable, but the customer keeps the price up to date: entered by hand, not an error
+    if (l.hand && l.price > 0 && (s ? s.status === 'error' : PS.quick.blocked(l.url))) return { k: 'manual', at: s?.checked, error: s?.error, failed: true };
     if (!s) return { k: 'wait' };
     return { k: s.status, ok: s.ok, at: s.checked, error: s.error, source: s.source, cur: s.cur, price: s.price, match: S.match(p, s.ident), ident: s.ident };
   };
@@ -89,7 +91,7 @@
   };
   V.products = () => `<div class="row" style="justify-content:space-between">${H1(t('tab.products'))}
       <div class="row" style="gap:8px"><button class="btn ed" id="csvIn">${t('x.csvIn')}</button>${A.ws.products.length ? `<button class="btn" id="csvProd">${PS.icon.download} ${t('x.csvProd')}</button><button class="btn" id="csvOut">${PS.icon.download} ${t('x.csvHist')}</button>` : ''}<button class="btn p ed" id="addProd">${t('prod.add')}</button></div></div>
-    <p class="mut">${t('prod.limit', { n: A.ws.products.length, max: A.planOf().products ? PS.num(A.planOf().products) : '∞' })}</p>
+    <p class="mut">${t('prod.limit', { n: A.ws.products.length, max: A.planOf().products ? PS.num(A.planOf().products) : '∞' })}</p>${A.canEdit() ? PS.quick.banner(A) : ''}
     <div class="row filters"><input type="search" id="pfQ" placeholder="${t('x.search')}" aria-label="${t('x.search')}" value="${esc(pf.q)}">
       <select id="pfCat" aria-label="${t('x.p.cat')}">${opt('', t('x.p.cat') + ': ' + t('all'), pf.cat)}${uniq('cat').map(c => opt(c, c, pf.cat)).join('')}</select>
       <select id="pfCol" aria-label="${t('x.p.col')}">${opt('', t('x.p.col') + ': ' + t('all'), pf.col)}${uniq('col').map(c => opt(c, c, pf.col)).join('')}</select>

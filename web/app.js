@@ -101,7 +101,7 @@
       for (const l of p.links){
         if (!(l.price > 0)) continue;
         oldC[l.cid] = l.price;
-        if (Math.random() < 0.35) l.price = PS.roundNice(l.price * (1 + (Math.random() * 0.1 - 0.06)));
+        if (!PS.quick.blocked(l.url) && Math.random() < 0.35) l.price = PS.roundNice(l.price * (1 + (Math.random() * 0.1 - 0.06)));
         newC[l.cid] = l.price; point.c[l.cid] = l.price;
       }
       const mA = PS.stats.market(p.me, Object.values(oldC)), mB = PS.stats.market(p.me, Object.values(newC));
@@ -484,7 +484,7 @@ Goal / notes: ${f.goal || '-'}`;
       const l = { cid: c.id, url: (res['url_' + c.id] || '').trim(), price: Math.max(0, +res['price_' + c.id] || 0) };
       const rt = soc(res['rt_' + c.id], 5), rv = soc(res['rv_' + c.id], 1e9), sd = soc(res['sd_' + c.id], 1e9);
       if (rt) l.rating = Math.round(rt * 10) / 10; if (rv) l.reviews = Math.round(rv); if (sd) l.sold = Math.round(sd); if (res['fc_' + c.id]) l.force = true;
-      return l; }).filter(l => l.url || l.price);
+      return l; }).map(l => { const o = linkFor(l.cid); if (l.price > 0 && l.price !== o.price) l.hand = Date.now(); else if (o.hand) l.hand = o.hand; return l; }).filter(l => l.url || l.price);
     if (!(+res.me >= 0) || !(+res.cost >= 0) || +res.margin < 0 || +res.margin >= 100) return PS.toast(t('err.negative'));
     if (links.some(l => l.url && !okUrl(l.url)) || (res.purl.trim() && !okUrl(res.purl)) || (res.img.trim() && !(okUrl(res.img) && /^https:/i.test(res.img.trim())))) return PS.toast(t('err.url'));
     const bar = res.barcode.replace(/\D/g, ''); if (bar && ![8, 12, 13, 14].includes(bar.length)) return PS.toast(t('x.p.barErr'));
@@ -519,7 +519,7 @@ Goal / notes: ${f.goal || '-'}`;
     const keepAgent = document.getElementById('agentBox')?.firstChild;
     root().innerHTML = shell(V[tab] ? V[tab]() : V.dash());
     if (keepAgent) document.getElementById('agentBox').appendChild(keepAgent);
-    bind();
+    bind(); if (PS.app.canEdit()) PS.quick.after(PS.app);
   };
 
   /* buttons inside product lists (also after a list is filtered) */
