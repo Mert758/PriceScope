@@ -158,7 +158,7 @@
   };
 
   const pricingCards = pr => pr.plans.map(p => `<div class="card plan ${p.recommended?'hot':''}">
-    <div class="row" style="justify-content:space-between"><h3 style="margin:0">${t('plan.'+p.id)}</h3>${p.recommended?`<span class="tag" style="background:var(--teal);color:#fff">${t('plan.recommended')}</span>`:''}</div>
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">${t('plan.'+p.id)}</h3>${p.recommended?`<span class="tag" style="background:var(--teal);color:var(--onp)">${t('plan.recommended')}</span>`:''}</div>
     <p class="mut small" style="margin:0">${t('plan.'+p.id+'.d')}</p>
     ${priceBlock(p, pr)}
     <ul class="small feats">${planFeatures(p).map(([f, ok]) => `<li class="${ok?'':'no'}"><span aria-hidden="true">${ok?'✓':'✕'}</span> ${esc(f)}${ok?'':` <span class="sr">(${t('plan.notIncl')})</span>`}</li>`).join('')}</ul>

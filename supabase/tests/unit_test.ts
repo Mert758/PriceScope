@@ -1,6 +1,6 @@
 // deno test -A supabase/tests/unit_test.ts
 import { assertEquals } from "jsr:@std/assert@1";
-import { extractPrice, normalizeNumber } from "../functions/_shared/parse.ts";
+import { extractAvailability, extractIdent, extractPrice, normalizeNumber } from "../functions/_shared/parse.ts";
 import { robotsAllows, robotsRules } from "../functions/_shared/fetcher.ts";
 import { evaluate } from "../functions/check-prices/evaluate.ts";
 import { suggest } from "../functions/_shared/workspace.ts";
@@ -88,4 +88,14 @@ Deno.test("startup discount price only for pending/approved Pro monthly", async 
   assertEquals(accountPrice(pr, st("approved"), basic, "monthly"), 10);
   assertEquals(accountPrice(pr, { startup: null } as any, pro, "monthly"), 30);
   assertEquals(accountPrice({ startup: { ...pr.startup, enabled: false } } as any, st("approved"), pro, "monthly"), 30);
+});
+
+Deno.test("ProductGroup: price and stock of the variants (Shopify sizes / colours)", () => {
+  const page = (av: string[]) => `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "ProductGroup", name: "T-Shirt",
+    hasVariant: av.map((a, i) => ({ "@type": "Product", sku: "s" + i, gtin13: "400638133393" + i, offers: { "@type": "Offer", price: 22.8 + i, priceCurrency: "USD", availability: "https://schema.org/" + a } })) })}</script>`;
+  const r = extractPrice(page(["OutOfStock", "InStock"]));
+  if (r?.price !== 22.8 || r.currency !== "USD" || r.source !== "jsonld") throw new Error(JSON.stringify(r));
+  if (extractAvailability(page(["OutOfStock", "InStock"])) !== "in") throw new Error("one size left = in stock");
+  if (extractAvailability(page(["OutOfStock", "OutOfStock"])) !== "out") throw new Error("no size left = out of stock");
+  if (extractIdent(page(["InStock"])).gtin) throw new Error("one size's barcode is not the product's barcode");
 });

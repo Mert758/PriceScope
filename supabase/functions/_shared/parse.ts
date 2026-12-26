@@ -90,7 +90,8 @@ export function fromJsonLd(html: string): Found | null {
   }
   const products = nodes.filter((n) => isType(n, "product") || isType(n, "productgroup"));
   for (const p of products) {
-    const r = offerPrice(p.offers);
+    // sizes / colours (Shopify and others): the prices are in ProductGroup.hasVariant[].offers; the lowest one is used
+    const r = offerPrice(p.offers) ?? offerPrice(p.hasVariant);
     if (r) return { ...r, source: "jsonld" };
   }
   for (const n of nodes.filter((n) => isType(n, "offer") || isType(n, "aggregateoffer"))) {
@@ -192,7 +193,7 @@ export function extractAvailability(html: string): "in" | "out" | null {
     if (r.offers) offers(r.offers);
   };
   const p = productNodes(html)[0];
-  if (p) offers(p.offers);
+  if (p) { offers(p.offers); if (!vals.length) offers(p.hasVariant); }
   if (!vals.length) {
     const meta = (html.match(/<(?:meta|link)\b[^>]*>/gi) || []).find((x) => /product:availability|og:availability|itemprop\s*=\s*["']?availability/i.test(x));
     const v = meta && (attr(meta, "content") || attr(meta, "href"));
