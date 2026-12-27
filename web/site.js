@@ -158,14 +158,16 @@
   };
 
   /* with a Shopify product saved for this plan, "Join" opens that product page directly */
-  const joinBtn = (p, pr) => { const it = PS.shopItem(PS.payCfg, p.id, cycle); const u = it && it.url + (it.variant ? '?variant=' + it.variant : ''); return it ? `<a class="btn p" href="${esc(loFor(pr, p.id, cycle) ? PS.codeUrl(u, PS.launchCode()) : u)}" target="_blank" rel="noopener">${t('s.join')}</a>` : ''; };
+  /* where the chosen plan is paid, and what it costs there */
+  const offerOf = (p, cyc, pr) => { const it = PS.shopItem(PS.payCfg, p.id, cyc) || PS.shopItem(PS.payCfg, p.id, 'monthly'); if (!it) return { url: '', price: PS.money(p.monthly, pr.currency), now: '' }; const on = loFor(pr, p.id, cyc), m = v => PS.money(v, PS.curSym(it.cur)), u = it.url + (it.variant ? '?variant=' + it.variant : ''); return { url: on ? PS.codeUrl(u, PS.launchCode()) : u, price: m(it.price), now: m(on ? PS.launchPrice(pr, it.price) : it.price), lo: on ? t('lo.card', { m: pr.launch.months, a: m(PS.launchPrice(pr, it.price)) }) : '' }; };
+  const joinBtn = p => PS.shopItem(PS.payCfg, p.id, cycle) ? `<button type="button" class="btn p" data-join="${p.id}">${t('s.join')}</button>` : '';
   const pricingCards = pr => pr.plans.map(p => `<div class="card plan ${p.recommended?'hot':''}">
     <div class="row" style="justify-content:space-between"><h3 style="margin:0">${t('plan.'+p.id)}</h3>${p.recommended?`<span class="tag" style="background:var(--teal);color:var(--onp)">${t('plan.recommended')}</span>`:''}</div>
     <p class="mut small" style="margin:0">${t('plan.'+p.id+'.d')}</p>
     ${priceBlock(p, pr)}
     ${loFor(pr, p.id, cycle) ? `<div class="small up" style="font-weight:700;color:var(--teal)">${t('lo.card', {m: pr.launch.months, a: PS.money(PS.launchPrice(pr, p.monthly), pr.currency)})}</div>` : ''}
     <ul class="small feats">${planFeatures(p).map(([f, ok]) => `<li class="${ok?'':'no'}"><span aria-hidden="true">${ok?'✓':'✕'}</span> ${esc(f)}${ok?'':` <span class="sr">(${t('plan.notIncl')})</span>`}</li>`).join('')}</ul>
-    ${joinBtn(p, pr)}
+    ${joinBtn(p)}
     <button class="btn ${p.recommended && !PS.shopItem(PS.payCfg, p.id, cycle) ?'p':''}" data-buy="${p.id}">${t('plan.trialBtn', {n: pr.trialDays})}</button>
     <div class="tiny mut" style="text-align:center">${t('plan.trialNote', {n: pr.trialDays})}</div>
   </div>`).join('');
@@ -358,6 +360,7 @@
     bindCommon(el); el.querySelectorAll('[data-core]').forEach(c => PS.hud.core(c));
     PS.bindRequestForm(el);
     el.querySelectorAll('[data-cyc]').forEach(b => b.addEventListener('click', () => { cycle = b.dataset.cyc; PS.ls.set('cycle', cycle); PS.render(); }));
+    el.querySelectorAll('[data-join]').forEach(b => b.addEventListener('click', () => { pickedPlan = b.dataset.join; PS.ls.set('pendingPlan', { ...(PS.ls.get('pendingPlan') || {}), plan: pickedPlan, cycle }); PS.go('member'); }));
     el.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => { pickedPlan = b.dataset.buy; PS.pickedPlan = true; PS.startupMode = false; PS.go('checkout'); }));
     const gal = el.querySelector('#gal');
     const step = d => gal.scrollBy({left: d * gal.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
@@ -585,6 +588,52 @@
     });
   };
 
+  /* ---------------- MEMBERSHIP: 1. e-mail + password are saved, 2. the chosen plan is paid on Shopify ---------------- */
+  PS.views.member = async () => {
+    const [pr] = await Promise.all([PS.getPricing(), PS.api.getPayment().then(p => { PS.payCfg = p; }).catch(() => {}), PS.loadContact(), PS.loadLaunch()]);
+    PS.currency = pr.currency; PS.shopPricing(pr, PS.payCfg); if (!PS.shopifyOn(PS.payCfg)) return PS.go('checkout');
+    const me = PS.api.signedIn() ? await PS.api.me().catch(() => null) : null;
+    if (me && (me.status === 'active' || me.comp)) return PS.go('app');
+    const pend = PS.ls.get('pendingPlan') || {}, ok = x => pr.plans.some(p => p.id === x);
+    let plan = [pend.plan, me?.plan, pickedPlan].find(ok) || pr.plans[0].id; const cyc = pend.cycle === 'yearly' && !PS.shop.monthlyOnly() ? 'yearly' : 'monthly';
+    const P = () => pr.plans.find(p => p.id === plan), price = () => { const o = offerOf(P(), cyc, pr); return `<div class="sum"><span>${t('plan.' + plan)}</span><strong>${o.price} ${t(cyc === 'yearly' ? 'plan.perYear' : 'plan.perMonth')}</strong></div>${o.lo ? `<div class="small" style="font-weight:700;color:var(--teal)">${o.lo}</div>` : ''}`; };
+    root().innerHTML = header() + `<main class="narrow"><h1>${t(me ? 'mb.h2' : 'mb.h')}</h1>${me ? '' : `<p class="mut">${t('mb.p')}</p>`}
+      <form class="card" id="mbForm" novalidate>
+        ${me ? `<p style="margin-top:0"><strong style="color:var(--good,var(--teal))">✓</strong> ${t('mb.saved', { e: `<strong dir="ltr">${esc(me.email)}</strong>` })}</p>` : ''}
+        <label for="mbPlan">${t('co.plan')}</label><select id="mbPlan" name="plan">${pr.plans.map(p => `<option value="${p.id}" ${p.id === plan ? 'selected' : ''}>${t('plan.' + p.id)}</option>`).join('')}</select>
+        <div id="mbSum" style="margin:14px 0"></div>
+        ${me ? '<div id="mbPay"></div>' : `
+        <label for="mbEmail">${t('co.email')}</label><input id="mbEmail" name="email" type="email" required autocomplete="email" maxlength="200">
+        <label for="mbPass">${t('co.pass')}</label><input id="mbPass" name="password" type="password" minlength="8" required autocomplete="new-password">
+        <label class="row" style="font-weight:400;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" name="terms" style="width:20px;min-height:20px;flex:none"> <span>${t('co.accept', {terms: `<a href="terms.html" target="_blank">${t('foot.terms')}</a>`, privacy: `<a href="privacy.html" target="_blank">${t('foot.privacy')}</a>`})}</span></label>
+        <div class="err" id="mbErr" role="alert"></div><button class="btn p" type="submit" style="width:100%">${t('mb.go')} →</button>`}
+      </form>
+      <p class="small row" style="margin-top:18px">${me ? `<button class="btn sm" id="mbOut">${t('app.logout')}</button>` : `${t('co.have')} <button class="btn sm" id="mbLogin">${t('nav.login')}</button>`}${pr.trialDays > 0 && !me?.trialEnds ? ` <button class="btn sm" id="mbTrial">${t('mb.trial', { n: pr.trialDays })}</button>` : ''}</p></main>` + footer();
+    const el = root(); bindCommon(el);
+    const draw = () => { PS.ls.set('pendingPlan', { ...pend, plan, cycle: cyc }); el.querySelector('#mbSum').innerHTML = price(); const box = el.querySelector('#mbPay'); if (!box) return; const o = offerOf(P(), cyc, pr);
+      box.innerHTML = o.url ? `<a class="btn p" style="width:100%" id="mbGo" href="${esc(o.url)}" target="_blank" rel="noopener">${t('mb.pay')} · ${o.now} ↗</a><p class="small"><strong>${t('mb.same')}</strong></p>${PS.api.live ? `<p class="small mut">${t('mb.wait')}</p>` : ''}` : `<div class="notice">${t('mb.soon')}</div>`;
+      };
+    // paid with another address: the order number links it
+    if (me){ el.querySelector('#mbForm').insertAdjacentHTML('afterend', PS.shop.box({ ...me, plan, cycle: cyc }, pr, true)); PS.shop.bind(el, me); }
+    el.querySelector('#mbPlan').addEventListener('change', e => { plan = e.target.value; draw(); }); draw();
+    el.querySelector('#mbLogin')?.addEventListener('click', () => PS.go('login'));
+    el.querySelector('#mbOut')?.addEventListener('click', async () => { await PS.api.logout(); PS.render(); });
+    el.querySelector('#mbTrial')?.addEventListener('click', () => { PS.pickedPlan = pickedPlan = plan; cycle = cyc; PS.go('checkout'); });
+    // the account opens by itself once Shopify has reported the payment
+    if (me && PS.api.live){ clearInterval(PS.memberTimer); PS.memberTimer = setInterval(async () => { if (!document.getElementById('mbPay')) return clearInterval(PS.memberTimer); if (document.hidden) return;
+      const a = await PS.api.me().catch(() => null); if (a?.status === 'active'){ clearInterval(PS.memberTimer); PS.ls.del('pendingPlan'); PS.go('welcome'); } }, 6000); }
+    el.querySelector('#mbForm').addEventListener('submit', async e => { e.preventDefault(); if (me) return;
+      const f = Object.fromEntries(new FormData(e.target)), err = el.querySelector('#mbErr'), b = e.target.querySelector('button[type=submit]'), mail = f.email.trim(); err.textContent = '';
+      if (!/^\S+@\S+\.\S+$/.test(mail)) return err.textContent = t('err.email');
+      if (f.password.length < 8) return err.textContent = t('err.pass8');
+      if (!f.terms) return err.textContent = t('err.terms');
+      b.disabled = true; const nm = mail.split('@')[0];
+      try{ try{ await PS.api.signup({ email: mail, password: f.password, name: nm, company: nm, site: '', sector: 's1', plan, cycle: cyc, startup: null }); }
+        catch(x){ if (x.code !== 'exists') throw x; await PS.api.login(mail, f.password).catch(() => { throw x; }); }   // came back later: same address and password
+        PS.ls.set('lastEmail', mail); PS.ls.set('pendingPlan', { plan, cycle: cyc }); PS.render(); }
+      catch(x){ if (!x.code) console.error(x); err.textContent = errText(x.code); b.disabled = false; } });
+  };
+
   /* ---------------- PAYMENT PAGE (test mode: no payment provider connected, nothing is charged or stored) ---------------- */
   const luhn = n => { let s = 0, d = false; for (let i = n.length - 1; i >= 0; i--){ let x = +n[i]; if (d){ x *= 2; if (x > 9) x -= 9; } s += x; d = !d; } return n.length >= 13 && s % 10 === 0; };
   const brand = n => /^4/.test(n) ? 'Visa' : /^(5[1-5]|2[2-7])/.test(n) ? 'Mastercard' : /^3[47]/.test(n) ? 'American Express' : /^9792/.test(n) ? 'Troy' : '';
@@ -702,7 +751,7 @@
   };
 
   /* ---------------- LOGIN ---------------- */
-  const afterLogin = a => PS.go(a && a.status === 'pending' && a.payMethod === 'transfer' ? 'transfer' : !a || ['pending', 'cancelled', 'past_due'].includes(a.status) || (a.status === 'trial' && a.trialEnds < Date.now()) ? 'checkout' : 'app');
+  const afterLogin = a => PS.go(a && a.status === 'pending' && a.payMethod === 'transfer' ? 'transfer' : a?.status === 'pending' ? 'member' : !a || ['pending', 'cancelled', 'past_due'].includes(a.status) || (a.status === 'trial' && a.trialEnds < Date.now()) ? 'checkout' : 'app');
   PS.views.login = async () => {
     if (PS.api.signedIn()){ const me = await PS.api.me().catch(() => null); if (PS.accActive(me)) return PS.go('app'); }
     await PS.loadContact();
@@ -717,17 +766,12 @@
           <p class="tiny mut" style="margin:2px 0 0 28px">${t('li.rememberP')}</p>
           <div class="err" id="liErr" role="alert"></div>
           <button class="btn p" style="width:100%;margin-top:8px" type="submit">${t('nav.login')}</button>
-          <p class="small" style="margin:12px 0 0"><button class="lnk" type="button" id="liForgot">${t('x.forgot')}</button></p>
+          <p class="small mut" style="margin:12px 0 0">${t('li.soon', { e: `<a href="mailto:${esc((PS.contact || PS.DEFAULT_CONTACT).email)}">${esc((PS.contact || PS.DEFAULT_CONTACT).email)}</a>` })}</p>
         </form>
         <p class="small" style="margin:18px 0 0">${t('li.no')} <button class="btn sm" data-sec="pricing">${t('nav.start')}</button></p>
       </div></main>` + footer();
     const el = root();
     bindCommon(el);
-    el.querySelector('#liForgot').addEventListener('click', async () => {
-      const r = await PS.modal(`<form><h3>${t('x.forgot')}</h3><p class="small mut">${t('x.forgotP')}</p><label for="fgE">${t('co.email')}</label><input id="fgE" name="email" type="email" required value="${esc(/@/.test(el.querySelector('#liEmail').value) ? el.querySelector('#liEmail').value : '')}">
-        <div class="row" style="margin-top:14px"><button class="btn p" type="submit">${t('x.send')}</button><button class="btn" type="button" data-cancel>${t('cancel')}</button></div></form>`);
-      if (!r) return;
-      try{ await PS.api.resetRequest(r.email.trim()); PS.modal(`<h3>${t('x.forgot')}</h3><p>${t('x.forgotSent')}</p><button class="btn p" data-cancel>${t('ok')}</button>`); }catch(x){ PS.toast(errText(x.code)); } });
     el.querySelector('#liForm').addEventListener('submit', async e => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
