@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vitrin</title><meta name="theme-color" content="#12327a"><link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="logo" href="/" data-name></a><nav><a href="/" data-t="back"></a></nav>
+  <div class="lang"><button data-lang="en">EN</button><button data-lang="tr">TR</button></div></header>
+<main class="narrow">
+  <div id="ask">
+    <h1 data-t="cH"></h1><p class="lead" data-t="cL"></p>
+    <form id="form">
+      <fieldset><legend data-t="qKind"></legend><div class="pick" id="kind"></div>
+        <label class="field"><span data-t="details"></span><textarea name="details" rows="4" maxlength="3000" data-p="detailsP"></textarea></label>
+        <label class="field"><span data-t="reason"></span><textarea name="reason" rows="2" maxlength="1000" data-p="reasonP"></textarea></label></fieldset>
+      <fieldset><legend data-t="shop"></legend>
+        <label class="field"><span data-t="shop"></span><input name="shop" required maxlength="120" autocomplete="organization"></label>
+        <label class="field"><span data-t="link"></span><input name="link" maxlength="300" inputmode="url"><small data-t="linkH"></small></label></fieldset>
+      <fieldset><legend data-t="qStyle"></legend><div class="pick" id="style"></div>
+        <label class="field" id="ownBox" hidden><span data-t="ownP"></span><input name="own" maxlength="280" inputmode="url"></label></fieldset>
+      <fieldset><legend data-t="qPlan"></legend><div class="pick rows" id="plan"></div></fieldset>
+      <fieldset><legend data-t="you"></legend>
+        <label class="field"><span data-t="yourName"></span><input name="name" required maxlength="120" autocomplete="name"></label>
+        <div class="two"><label class="field"><span data-t="phone"></span><input name="phone" type="tel" maxlength="40" autocomplete="tel"></label>
+        <label class="field"><span data-t="email"></span><input name="email" type="email" maxlength="200" autocomplete="email"></label></div><small data-t="either"></small></fieldset>
+      <input class="trap" name="website2" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p class="error" id="error" role="alert"></p>
+      <button class="btn big" id="send" data-t="send"></button> <small data-t="privacy"></small>
+    </form>
+  </div>
+  <div id="done" hidden tabindex="-1"><h1 data-t="doneH"></h1><p class="lead"><span data-t="doneD"></span> <b id="no"></b>.</p>
+    <div id="doneWa" hidden><p data-t="doneWa"></p><a class="btn big" id="waSend" target="_blank" rel="noopener" data-t="wa"></a></div><p><a href="/" data-t="back"></a></p></div>
+</main>
+<script src="config.js"></script><script src="core.js"></script><script src="contact.js"></script>
+</body>
+</html>

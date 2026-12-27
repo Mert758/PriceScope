@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vitrin</title>
+<meta name="description" content="Websites, online stores and QR menus for shops, markets and companies.">
+<meta name="theme-color" content="#12327a"><link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="/" data-name></a>
+  <nav><a href="#making" data-t="making"></a><a href="#prices" data-t="prices"></a><a href="#how" data-t="how"></a></nav>
+  <div class="lang"><button data-lang="en">EN</button><button data-lang="tr">TR</button></div>
+  <a class="btn" href="contact" data-t="contact"></a>
+</header>
+<main>
+  <section class="hero">
+    <div class="say">
+      <h1 data-t="h1"></h1><p class="lead" data-t="lead"></p>
+      <label class="field"><span data-t="sign"></span><input id="sign" maxlength="22" autocomplete="organization"></label>
+      <div class="looks" id="looks" role="group"></div>
+      <a class="btn big" href="contact" data-t="contact"></a>
+    </div>
+    <div class="shop" id="shop" aria-hidden="true">
+      <div class="board"><span id="board"></span></div><div class="awning"></div>
+      <div class="front">
+        <div class="window"><i class="bar"></i><b id="pane"></b><div class="goods"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="door"><span class="tag" data-t="open"></span><svg class="qr" id="qr" viewBox="0 0 11 11"></svg></div>
+      </div>
+      <div class="kerb"></div>
+    </div>
+  </section>
+  <section id="making"><h2 data-t="making"></h2><div class="kinds" id="kinds"></div></section>
+  <section id="prices"><h2 data-t="prices"></h2><p class="lead" data-t="pricesD"></p><div class="plans" id="plans"></div></section>
+  <section id="how"><h2 data-t="how"></h2><ol class="steps" id="steps"></ol></section>
+</main>
+<footer>
+  <div><strong data-t="cH"></strong><a class="btn" href="contact" data-t="contact"></a><a class="btn ghost" data-wa target="_blank" rel="noopener" data-t="wa" hidden></a></div>
+  <p><span data-name></span> <a data-wa="number" target="_blank" rel="noopener" hidden></a> <a href="admin" data-t="panel"></a></p>
+</footer>
+<script src="config.js"></script><script src="core.js"></script><script src="home.js"></script>
+</body>
+</html>
