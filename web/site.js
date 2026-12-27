@@ -611,10 +611,10 @@
       <p class="small row" style="margin-top:18px">${me ? `<button class="btn sm" id="mbOut">${t('app.logout')}</button>` : `${t('co.have')} <button class="btn sm" id="mbLogin">${t('nav.login')}</button>`}${pr.trialDays > 0 && !me?.trialEnds ? ` <button class="btn sm" id="mbTrial">${t('mb.trial', { n: pr.trialDays })}</button>` : ''}</p></main>` + footer();
     const el = root(); bindCommon(el);
     const draw = () => { PS.ls.set('pendingPlan', { ...pend, plan, cycle: cyc }); el.querySelector('#mbSum').innerHTML = price(); const box = el.querySelector('#mbPay'); if (!box) return; const o = offerOf(P(), cyc, pr);
-      box.innerHTML = o.url ? `<a class="btn p" style="width:100%" id="mbGo" href="${esc(o.url)}" target="_blank" rel="noopener">${t('mb.pay')} · ${o.now} ↗</a><p class="small"><strong>${t('mb.same')}</strong></p>${PS.api.live ? `<p class="small mut">${t('mb.wait')}</p>` : ''}` : `<div class="notice">${t('mb.soon')}</div>`;
+      box.innerHTML = o.url ? `<a class="btn p" style="width:100%" id="mbGo" href="${esc(o.url)}" target="_blank" rel="noopener">${t('mb.pay')} · ${o.now} ↗</a><p class="small" style="margin-top:12px"><strong>${t('mb.same')}</strong></p>${PS.api.live ? `<p class="small mut">${t('mb.wait')}</p>` : ''}` : `<div class="notice">${t('mb.soon')}</div>`;
       };
     // paid with another address: the order number links it
-    if (me){ el.querySelector('#mbForm').insertAdjacentHTML('afterend', PS.shop.box({ ...me, plan, cycle: cyc }, pr, true)); PS.shop.bind(el, me); }
+    if (me){ el.querySelector('#mbForm').insertAdjacentHTML('afterend', `<div style="margin-top:16px">${PS.shop.box({ ...me, plan, cycle: cyc }, pr, true)}</div>`); PS.shop.bind(el, me); }
     el.querySelector('#mbPlan').addEventListener('change', e => { plan = e.target.value; draw(); }); draw();
     el.querySelector('#mbLogin')?.addEventListener('click', () => PS.go('login'));
     el.querySelector('#mbOut')?.addEventListener('click', async () => { await PS.api.logout(); PS.render(); });
@@ -766,7 +766,7 @@
           <p class="tiny mut" style="margin:2px 0 0 28px">${t('li.rememberP')}</p>
           <div class="err" id="liErr" role="alert"></div>
           <button class="btn p" style="width:100%;margin-top:8px" type="submit">${t('nav.login')}</button>
-          <p class="small mut" style="margin:12px 0 0">${t('li.soon', { e: `<a href="mailto:${esc((PS.contact || PS.DEFAULT_CONTACT).email)}">${esc((PS.contact || PS.DEFAULT_CONTACT).email)}</a>` })}</p>
+          <p class="small mut" style="margin:12px 0 0">${(m => m ? t('li.soon', { e: `<a href="mailto:${esc(m)}">${esc(m)}</a>` }) : t('li.soon').split('. ')[0] + '.')((PS.contact || PS.DEFAULT_CONTACT).email)}</p>
         </form>
         <p class="small" style="margin:18px 0 0">${t('li.no')} <button class="btn sm" data-sec="pricing">${t('nav.start')}</button></p>
       </div></main>` + footer();
